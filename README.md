@@ -1,0 +1,131 @@
+﻿# Učení
+
+Aplikace pro učení pro 8. a 9. třídu. Všechno se odehrává v **jednom okně** – kliknutí na kartu
+nebo dlaždici vymění obsah, neotevře nové okno.
+
+## Předměty a okruhy
+
+- **Český jazyk** – 12 okruhů: pravopis i/y, slovní druhy, větná skladba, slovní zásoba,
+  tvarosloví, souvětí, pravidla pravopisu, literární teorie, slovesné třídy, větné členy,
+  pravopisná cvičení, podstatná jména.
+- **Chemie** – 10 okruhů: chemie – úvod, složení látky, prvky, sloučeniny, názvosloví,
+  názvosloví solí, chemické reakce, kyseliny a zásady, směsi a roztoky, organické látky.
+- **Matematika** – 9 okruhů: lineární rovnice, procenta, výrazy a vzorce, mocniny a odmocniny,
+  funkce, geometrie, Pythagorova věta, podobnost, statistika.
+
+Každý okruh má **stejnou učební stránku a stejný test**, takže se všechny předměty ovládají
+stejně a vypadají stejně.
+
+**Matematika má navíc místo na kreslení.** Na učební stránce je plocha vedle kartiček a v testu
+pod otázkou u **každé otázky**. Dá se na ni kreslit myší (nebo dotykovým perem) – třeba si tam
+spočítat příklad. Tlačítkem **„Smazat“** se plocha vyčistí; u každé nové otázky je plocha
+automaticky prázdná. Klik do plochy neposouvá test dál, takže se dá kreslit i po odpovědi.
+
+## Obrazovky
+
+1. **Úvodní výběr předmětu** – tři karty: Český jazyk (modrá), Chemie (zelená), Matematika
+   (oranžová). Když už máš nějaké body, nahoře se ukáže proužek s body a počtem dokončených testů.
+   Na této obrazovce **není** tlačítko Zpět (není se kam vracet).
+2. **Výběr okruhu** – dlaždice všech okruhů daného předmětu s krátkým popisem.
+3. **Učební stránka okruhu** – kartičky s pravidly v mřížce, tip, volba počtu otázek
+   (5 / 10 / 15, výchozí je 15) a tlačítko **„Vyzkoušet“**.
+4. **Test** – otázky se berou z banky daného okruhu, **každé spuštění vybere jinou sadu**
+   a jiné pořadí odpovědí.
+   - Správná odpověď → další otázka.
+   - Špatná odpověď → vysvětlení, proč je odpověď špatná a která je správná, pak další otázka.
+   - Pod odpověďmi je karta „Jak na to“ (jak test funguje).
+   - Dole je pruh pokroku (jeden dílek = jedna otázka) a počítadlo „3 / 15“.
+5. **Výsledek** – hvězdičky podle přesnosti, kroužek s přesností v procentech, pochvalná zpráva,
+   poměr správných a špatných odpovědí, přehled všech otázek s ✓/✗, získané body a nejdelší řada
+   správných odpovědí. Při dobrém výsledku létají **konfety**. Odtud jde spustit nový test
+   tlačítkem „Zpět na učivo“.
+
+Na každé obrazovce kromě úvodní je vlevo nahoře tlačítko **„Zpět“** (funguje i tlačítko Zpět
+na myši a `Alt+←`).
+
+`Esc` zavře okno, `F11` přepíná maximalizované/okenní režim.
+
+## Odměny
+
+Za každou správnou odpověď se přičítají body a roste řada správných odpovědí. Na konci testu
+se podle přesnosti ukážou hvězdičky, pochvalná zpráva a konfety. Body a nejdelší řada se
+ukazují na úvodní obrazovce i na výsledku.
+
+## Spuštění
+
+Dvakrát kliknout na **`start.vbs`** (nejjednodušší – spustí aplikaci bez okna
+příkazového řádku, zůstane jen okno aplikace). Funguje stejně i `start.cmd`.
+
+Není potřeba nic instalovat: aplikace běží ve Windows PowerShellu, který je součástí
+každé Windows 10 a 11. Protože se okno skládá až při spuštění (`Add-Type`), nevzniká
+žádný `.exe` ani `.dll`, takže to neblokuje ani Smart App Control. U kamarádů se stačí
+rozbaltovat složka a dvakrát kliknout.
+
+## Sdílení a GitHub
+
+Aplikace je připravená na GitHub:
+
+1. Nainstaluj **Git** (<https://git-scm.com/download/win>) – `gh` není potřeba.
+2. Dvakrát klikni na **`publish-github.ps1`** a zadej své uživatelské jméno GitHubu.
+   Skript založí repozitář, udělá první commit a vypíše přesný příkaz pro nahrání na GitHub.
+3. Na GitHubu vytvoř nový veřejný repozitář a postupuj podle výpisu skriptu.
+
+Složka `screenshots\` se na GitHub neposílá (je to jen pro kontrolu vzhledu) – ignoruje ji
+soubor `.gitignore`. Komu aplikaci pošleš, ten ji spustí dvojklikem na `start.vbs`.
+
+## Ověření vzhledu (bez okna a myši)
+
+```
+powershell -ExecutionPolicy Bypass -File run.ps1 -Screenshots
+```
+
+Uloží obrazovky do složky `screenshots\`, takže se dá rozvržení zkontrolovat
+bez otevřeného okna a bez překrývajících oken.
+
+## Ověření kódu a obsahu
+
+Věci, které nejdou poznat pouhým pohledem, se dají ověřit skripty v
+`%TEMP%\opencode\uceni-check`:
+
+- `compile.ps1` – zkusí aplikaci přeložit (vypíše `KOMPILACE OK`)
+- `contenttest.ps1` – zkontroluje všechny banky otázek (počet odpovědí, správnou
+  odpověď, duplicity, vysvětlení)
+- `alltopics.ps1` – spustí všechny okruhy s 5, 10 a 15 otázkami a ověří, že každý
+  test má správný počet otázek a že se opakování liší
+- `layouttest.ps1` – ověří, že se text ve všech kartičkách pravidel vejde bez ořezávání
+- `padtest.ps1` – ověří kreslení v matematice (kresba, mazání, prazdná plocha u nové
+  otázky, kresba zůstává v ploše, v češtině a chemii plocha není)
+- `countclick.ps1` – kliknutí na 5 / 10 / 15 opravdu nastaví počet otázek
+
+## Proč ne .exe?
+
+Na tomto PC je zapnutý **Smart App Control** (Windows 11), který blokuje spouštění
+nepodepsaných nově vytvořených `.exe` / `.dll`. Proto se okno skládá přímo v PowerShellu
+(`Add-Type`), takže běží jen podepsané systémové soubory a nic se neblokuje.
+
+## Struktura
+
+- `UceniApp\StartForm.cs` — okno, navigace mezi obrazovkami, úvodní karty, dlaždice okruhů,
+  obrazy předmětů (WinForms, GDI+ kreslení)
+- `UceniApp\Lessons.cs` — učební stránka a test, které používají všechny okruhy, a seznam okruhů
+- `UceniApp\CzechLessons.cs` — obsah českého jazyka (pravidla a otázky)
+- `UceniApp\ChemistryLessons.cs` — obsah chemie (pravidla a otázky)
+- `UceniApp\MathLessons.cs` — obsah matematiky (pravidla a otázky)
+- `UceniApp\DrawingPad.cs` — místo na kreslení pro matematiku (učební stránka i test)
+- `UceniApp\Rewards.cs` — body, řady, hvězdičky a konfety
+- `UceniApp\DevTools.cs` — pomocné metody jen pro vývoj (uložení obrazovky do PNG)
+- `run.ps1` — spojí `.cs` soubory, otevře okno maximalizované, přidá klávesy Esc/F11
+  a při parametru `-Screenshots` vygeneruje snímky obrazovek
+- `start.vbs` — pohodlné spuštění dvojklikem bez okna příkazového řádku
+- `start.cmd` — totéž přes dávkový soubor (záložní varianta)
+- `publish-github.ps1` — připraví repozitář pro GitHub
+- `.gitignore` — co se na GitHub neposílá
+- `screenshots\` — vygenerované snímky obrazovek (na GitHub se neposílají)
+
+## Poznámky k úpravám
+
+Kód je psaný tak, aby se dal skládat přes `Add-Type` (kompatibilní s překladačem
+PowerShellu) — proto žádné lambdy a žádné `using var`. Všechny texty s diakritikou jsou
+zapsané pomocí `\uXXXX` (soubor je čistě ASCII), aby se diakritika nerozbila při jiném
+kódování. Obrázky předmětů jsou kreslené přímo v GDI+ (`SubjectIconPainter`), nejsou
+potřeba žádné externí soubory.

@@ -1,0 +1,220 @@
+# Snímky obrazovek: uvodni obrazovka, cestina, chemie, ucebni stranka, test,
+# vysvetleni a vysledek. Vse se vykresluje do PNG bez spusteni okna.
+param([string]$Out)
+
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -Path "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\System.Data.dll"
+
+$app = "C:\Users\Markiks\VS veci\UceniApp"
+$usings = @(
+    "using System;",
+    "using System.Collections.Generic;",
+    "using System.Drawing;",
+    "using System.Drawing.Drawing2D;",
+    "using System.Drawing.Text;",
+    "using System.Drawing.Imaging;",
+    "using System.Windows.Forms;",
+    "using System.Data;"
+)
+$fileLines = @()
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "Rewards.cs", "DevTools.cs")) {
+    $fileLines += [System.IO.File]::ReadAllLines((Join-Path $app $name)) | Where-Object { $_ -notmatch '^\s*using .*;$' }
+}
+$source = ($usings + $fileLines) -join "`r`n"
+Add-Type -TypeDefinition $source -ReferencedAssemblies System.Windows.Forms, System.Drawing, System.Data
+
+if (-not $Out) { $Out = Join-Path $PSScriptRoot "screenshots" }
+New-Item -ItemType Directory -Force $Out | Out-Null
+
+$flags = [System.Reflection.BindingFlags]"NonPublic,Instance"
+$form = New-Object StartForm
+$form.WindowState = "Maximized"
+$form.Show()
+[System.Windows.Forms.Application]::DoEvents()
+
+function Get-Rect($o, $method) {
+    # Precti obdelnik z metody, ktera bere sirku (metody jsou navrzene pro testy).
+    $width = $o.Width
+    return $o.GetType().GetMethod($method, $flags).Invoke($o, [object[]]@($width))
+}
+
+function Get-Rect2($o, $method, $argument) {
+    # Precti obdelnik z metody, ktera bere index (AnswerRect, TileBounds, CardBounds).
+    $width = $o.Width
+    return $o.GetType().GetMethod($method, $flags).Invoke($o, [object[]]@($argument, $width))
+}
+
+function Save-Screen($control, $file) {
+    $bmp = [System.Drawing.Bitmap]::new($control.Width, $control.Height)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $rect = [System.Drawing.Rectangle]::new(0, 0, $control.Width, $control.Height)
+    $pe = [System.Windows.Forms.PaintEventArgs]::new($g, $rect)
+    $control.GetType().GetMethod("OnPaintBackground", $flags).Invoke($control, [object[]]@($pe)) | Out-Null
+    $control.GetType().GetMethod("OnPaint", $flags).Invoke($control, [object[]]@($pe)) | Out-Null
+    $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+    $g.Dispose()
+    Write-Host ("  ulozeno " + (Split-Path $file -Leaf))
+}
+
+function Click-Screen($screen, $rect) {
+    if ($null -eq $screen) { Write-Host "  (obrazovka uz je jina - kliknuti preskoceno)"; return }
+    if ($screen.IsDisposed) { Write-Host "  (obrazovka uz je zavrena - kliknuti preskoceno)"; return }
+    Write-Host ("  klik na " + $screen.GetType().Name + " na " + $rect.ToString())
+    $point = [System.Drawing.Point]::new($rect.X + [int]($rect.Width / 2), $rect.Y + [int]($rect.Height / 2))
+    $type = $screen.GetType()
+    try { $type.GetMethod("OnMouseDown", $flags).Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $point.X, $point.Y, 0))) | Out-Null } catch { Write-Host ("  CHYBA OnMouseDown: " + $_.Exception.InnerException.Message) }
+    try { $type.GetMethod("OnMouseUp", $flags).Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $point.X, $point.Y, 0))) | Out-Null } catch { Write-Host ("  CHYBA OnMouseUp: " + $_.Exception.InnerException.Message) }
+}
+
+$start = $form.Controls[0]
+Save-Screen $start (Join-Path $Out "01-start.png")
+
+# Cestina - kliknuti na kartu predmetu, prvni okruh.
+Click-Screen $start ([DevTools]::Call($start, "CardBounds", 0))
+$topics = $form.Controls[0]
+Save-Screen $topics (Join-Path $Out "02-cesky.png")
+
+Click-Screen $topics ([DevTools]::Call($topics, "TileBounds", 0))
+$info = $form.Controls[0]
+Save-Screen $info (Join-Path $Out "03-pravopis-info.png")
+
+Click-Screen $info ([DevTools]::Call($info, "StartButtonRect", $info.Width))
+$quiz = $form.Controls[0]
+$quiz.StopAnimations()
+Save-Screen $quiz (Join-Path $Out "04-test-otazka.png")
+
+$q = $quiz.Questions[0]
+$wrong = 0
+for ($k = 0; $k -lt $q.Options.Length; $k++) {
+    if ($k -ne $q.Correct) { $wrong = $k; break }
+}
+Click-Screen $quiz ([DevTools]::Call($quiz, "AnswerRect", $wrong))
+Save-Screen $quiz (Join-Path $Out "05-test-spatne.png")
+
+# Vsechny dalsi odpovedi spravne.
+for ($n = 0; $n -lt 40; $n++) {
+    if ($quiz.GetType().GetProperty("IsFinished").GetValue($quiz)) { break }
+    $qq = $quiz.Questions[$quiz.Index]
+    if (-not $quiz.IsAnswered) {
+        Click-Screen $quiz ([DevTools]::Call($quiz, "AnswerRect", $qq.Correct))
+    }
+    Click-Screen $quiz ([DevTools]::Run($quiz, "QuestionCardRect"))
+}
+Save-Screen $quiz (Join-Path $Out "06-test-vysledek.png")
+Write-Host ("  vysledek: " + $quiz.CorrectCount() + "/" + $quiz.Questions.Length)
+
+# Zpetne navigovani z vysledku.
+Click-Screen $quiz ([AppScreen]::BackRect)
+$after = $form.Controls[0]
+Write-Host ("  po Zpet z vysledku: " + $after.GetType().Name)
+if ($after.GetType().Name -eq "LessonInfoScreen") {
+    Click-Screen $after ([AppScreen]::BackRect)
+    $after = $form.Controls[0]
+}
+Write-Host ("  po Zpet z okruhu: " + $after.GetType().Name)
+Click-Screen $after ([AppScreen]::BackRect)
+$after = $form.Controls[0]
+Write-Host ("  po Zpet z predmetu: " + $after.GetType().Name)
+
+# Chemie - druha karta, okruh nazvoslovi soli, test.
+Click-Screen $after ([DevTools]::Call($after, "CardBounds", 1))
+$chem = $form.Controls[0]
+Write-Host ("  chemie: " + $chem.GetType().Name)
+Save-Screen $chem (Join-Path $Out "07-chemie.png")
+Click-Screen $chem ([DevTools]::Call($chem, "TileBounds", 5))
+$chemInfo = $form.Controls[0]
+Write-Host ("  chemie info: " + $chemInfo.GetType().Name)
+Save-Screen $chemInfo (Join-Path $Out "08-chemie-soli-info.png")
+Click-Screen $chemInfo ([DevTools]::Call($chemInfo, "StartButtonRect", $chemInfo.Width))
+$chemQuiz = $form.Controls[0]
+$chemQuiz.StopAnimations()
+Save-Screen $chemQuiz (Join-Path $Out "09-chemie-test.png")
+Write-Host ("  chemie test: " + $chemQuiz.GetType().Name + ", otazek = " + $chemQuiz.Questions.Length)
+
+function Get-ScreenName() {
+    $c = $form.Controls[0]
+    if ($null -eq $c) { return "(zadna)" }
+    if ($c.IsDisposed) { return "(zavrena)" }
+    return $c.GetType().Name
+}
+
+# Zpet z testu -> ucebni stranka -> okruhy -> uvodni obrazovka.
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  po Zpet z chemie testu: " + (Get-ScreenName) + " (predtim " + $before + ")")
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  po Zpet z chemie okruhu: " + (Get-ScreenName) + " (predtim " + $before + ")")
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  po Zpet z chemie: " + (Get-ScreenName) + " (predtim " + $before + ")")
+
+# Zpet z uvodni obrazovky nic nedela (Zpet tam neni).
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  klik na Zpet z uvodni: " + (Get-ScreenName) + " (predtim " + $before + ")")
+
+function Draw-Line($screen, $from, $to) {
+    $type = $screen.GetType()
+    $down = $type.GetMethod("OnMouseDown", $flags)
+    $move = $type.GetMethod("OnMouseMove", $flags)
+    $up = $type.GetMethod("OnMouseUp", $flags)
+    $down.Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $from.X, $from.Y, 0))) | Out-Null
+    $steps = 10
+    for ($i = 1; $i -le $steps; $i++) {
+        $x = $from.X + [int](($to.X - $from.X) * $i / $steps)
+        $y = $from.Y + [int](($to.Y - $from.Y) * $i / $steps)
+        $move.Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $x, $y, 0))) | Out-Null
+    }
+    $up.Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $to.X, $to.Y, 0))) | Out-Null
+}
+
+# Matematika - treti karta, okruh rovnice, ucebni stranka a test.
+$startAgain = $form.Controls[0]
+Click-Screen $startAgain ([DevTools]::Call($startAgain, "CardBounds", 2))
+$math = $form.Controls[0]
+Write-Host ("  matematika: " + $math.GetType().Name + ", okruhu = " + $math.Items.Length)
+Save-Screen $math (Join-Path $Out "10-matika.png")
+Click-Screen $math ([DevTools]::Call($math, "TileBounds", 0))
+$mathInfo = $form.Controls[0]
+Write-Host ("  matika info: " + $mathInfo.GetType().Name)
+
+# Na ucebni strance se predvede kresleni vypoctu.
+$infoPad = [DevTools]::Run($mathInfo, "PadRect")
+Draw-Line $mathInfo ([System.Drawing.Point]::new($infoPad.X + 50, $infoPad.Y + 110)) ([System.Drawing.Point]::new($infoPad.X + $infoPad.Width - 60, $infoPad.Y + 110))
+Draw-Line $mathInfo ([System.Drawing.Point]::new($infoPad.X + 80, $infoPad.Y + 170)) ([System.Drawing.Point]::new($infoPad.X + $infoPad.Width - 90, $infoPad.Y + 230))
+Save-Screen $mathInfo (Join-Path $Out "11-matika-rovnice-info.png")
+Click-Screen $mathInfo ([DevTools]::Call($mathInfo, "StartButtonRect", $mathInfo.Width))
+$mathQuiz = $form.Controls[0]
+$mathQuiz.StopAnimations()
+
+# V testu se take predvede kresleni.
+$quizPad = [DevTools]::Run($mathQuiz, "PadRect")
+Draw-Line $mathQuiz ([System.Drawing.Point]::new($quizPad.X + 60, $quizPad.Y + 80)) ([System.Drawing.Point]::new($quizPad.X + 300, $quizPad.Y + 80))
+Draw-Line $mathQuiz ([System.Drawing.Point]::new($quizPad.X + 120, $quizPad.Y + 120)) ([System.Drawing.Point]::new($quizPad.X + 380, $quizPad.Y + 40))
+Save-Screen $mathQuiz (Join-Path $Out "12-matika-test.png")
+Write-Host ("  matika test: " + $mathQuiz.GetType().Name + ", otazek = " + $mathQuiz.Questions.Length + ", plocha " + $quizPad.ToString())
+
+# Test po odpovedi - plocha je pod vysvetlenim.
+$mq = $mathQuiz.Questions[$mathQuiz.Index]
+Click-Screen $mathQuiz ([DevTools]::Call($mathQuiz, "AnswerRect", $mq.Correct))
+$quizPad2 = [DevTools]::Run($mathQuiz, "PadRect")
+Draw-Line $mathQuiz ([System.Drawing.Point]::new($quizPad2.X + 60, $quizPad2.Y + 70)) ([System.Drawing.Point]::new($quizPad2.X + 260, $quizPad2.Y + 70))
+Save-Screen $mathQuiz (Join-Path $Out "13-matika-test-odpoved.png")
+Write-Host ("  plocha po odpovedi: " + $quizPad2.ToString())
+
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  po Zpet z matiky testu: " + (Get-ScreenName) + " (predtim " + $before + ")")
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  po Zpet z matiky okruhu: " + (Get-ScreenName) + " (predtim " + $before + ")")
+$before = Get-ScreenName
+Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Write-Host ("  po Zpet z matiky: " + (Get-ScreenName) + " (predtim " + $before + ")")
+
+$form.Close()
+Write-Host ("Hotovo: " + $Out)

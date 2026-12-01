@@ -1,0 +1,10 @@
+# Snimky obrazovek jsou jen pro kontrolu vzhledu, na GitHub nepatri.
+screenshots/
+
+# Windows / editor docasne soubory
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+.vs/
+.idea/
