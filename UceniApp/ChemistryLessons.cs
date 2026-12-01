@@ -385,6 +385,25 @@ public static class ChemistryLessons
             Q("Jak se naz\u00FDv\u00E1 Ca(OH)\u2082?",
                 new[] { "Hydroxid v\u00E1penat\u00FD", "Oxid v\u00E1penat\u00FD", "Hydroxid v\u00E1penit\u00FD" },
                 "Ca(OH)\u2082 je hydroxid v\u00E1penat\u00FD - ha\u0161en\u00E9 v\u00E1pno."),
+Q("Jak\u00E9 oxida\u010Dn\u00ED \u010D\u00EDslo m\u00E1 mangan v KMnO\u2084?",
+    new[] { "VII", "VI", "IV" },
+    "Drasl\u00EDk m\u00E1 I, kysl\u00EDk -II. Sou\u010Det mus\u00ED b\u00FDt 0: 1 + x + 4\u00B7(-2) = 0, tak\u017Ee x = VII."),
+Q("Jak se naz\u00FDv\u00E1 FeCl\u2083?",
+    new[] { "Chlorid \u017Eelezit\u00FD", "Chlorid \u017Eeleznat\u00FD", "Chlorid \u017Eeleza" },
+    "\u017Delezo m\u00E1 mocenstv\u00ED III (podle indexu 3 u chloru), proto -it\u00FD."),
+Q("Jak se naz\u00FDv\u00E1 PbO\u2082?",
+    new[] { "Oxid olovi\u010Dit\u00FD", "Oxid olovnat\u00FD", "Oxid olova" },
+    "Olovo m\u00E1 mocenstv\u00ED IV, proto koncovka -i\u010Dit\u00FD."),
+Q("Jak\u00FD vzorec m\u00E1 oxid s\u00EDrov\u00FD (s\u00EDra VI)?",
+    new[] { "SO\u2083", "SO\u2082", "S\u2082O\u2083" },
+    "S\u00EDra VI a kysl\u00EDk II: nejmen\u0161\u00ED spole\u010Dn\u00FD n\u00E1sobek je 6, proto SO\u2083."),
+Q("Jak se naz\u00FDv\u00E1 H\u2082SO\u2083?",
+    new[] { "Kyselina si\u0159i\u010Dit\u00E1", "Kyselina s\u00EDrov\u00E1", "Kyselina sirn\u00E1" },
+    "T\u0159i kysl\u00EDky znamenaj\u00ED koncovku -i\u010Dit\u00E1, s\u00EDra IV odpov\u00EDd\u00E1 -i\u010Dit\u00FD/-i\u010Dit\u00E1."),
+Q("Kter\u00E9 oxida\u010Dn\u00ED \u010D\u00EDslo odpov\u00EDd\u00E1 koncovce -nat\u00FD?",
+    new[] { "II", "III", "I" },
+    "Koncovky: -n\u00FD (I), -nat\u00FD (II), -it\u00FD (III), -i\u010Dit\u00FD (IV), -i\u010Dn\u00FD/-e\u010Dn\u00FD (V), -ov\u00FD (VI), -ist\u00FD (VII)."),
+
         };
     }
 

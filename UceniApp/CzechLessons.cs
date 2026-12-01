@@ -161,6 +161,22 @@ public static class CzechLessons
             Q("Kter\u00E9 z t\u011Bchto slov m\u00E1 chybu? (3)",
                 new[] { "pytel", "p\u00FDr", "p\u00EDsek" },
                 "Pytel a p\u00FDr jsou vyjmenovan\u00E1 slova po p (s y). P\u00EDsek se p\u00ED\u0161e s \u00ED."),
+Q("Kter\u00E9 slovo pat\u0159\u00ED mezi vyjmenovan\u00E1 po v?",
+    new[] { "v\u00FDr", "vyr", "vyra" },
+    "Po v se p\u00ED\u0161e y ve vyjmenovan\u00FDch slovech: vy, v\u00FDr, v\u00FD\u0161ka, vysok\u00FD a dal\u0161\u00ED; slovo v\u00FDr m\u00E1 v\u017Edy \u00FD."),
+Q("Ve kter\u00E9 v\u011Bt\u011B je pravopis spr\u00E1vn\u011B?",
+    new[] { "Pes hn\u011Bviv\u011B zavr\u010Del, ale z\u016Fstal klidn\u00FD.", "Pes hn\u011Bviv\u011B zavr\u010Del, ale z\u016Fstal klydn\u00FD.", "Pes hn\u011Bviv\u011B zavr\u010Del, ale z\u016Fstal klidn\u00FD i klydn\u00FD." },
+    "P\u0159\u00EDdavn\u00E9 jm\u00E9no klidn\u00FD m\u00E1 m\u011Bkkou souhl\u00E1sku d, proto v n\u011Bm i."),
+Q("Kter\u00FD tvar slovesa b\u00FDt je naps\u00E1n spr\u00E1vn\u011B?",
+    new[] { "byl jsem", "bil jsem", "b\u00FDl jsem" },
+    "Od slovesa b\u00FDt je tvar byl (vyjmenovan\u00E9 slovo po b). Sloveso b\u00EDt m\u00E1 tvar bil."),
+Q("V kter\u00E9 v\u011Bt\u011B je v\u0161echno spr\u00E1vn\u011B?",
+    new[] { "S\u00FDkorka zp\u00EDv\u00E1, proto\u017Ee m\u00E1 hlad.", "S\u00FDkorka zp\u00EDv\u00E1, proto\u017Ee m\u00E1 hlyd.", "Sikorka zp\u00EDv\u00E1, proto\u017Ee m\u00E1 hlad." },
+    "S\u00FDkorka je vyjmenovan\u00E9 slovo po s (dlouh\u00E9 \u00FD), hlad m\u00E1 tvrdou souhl\u00E1sku h."),
+Q("Kter\u00E1 koncovka je zapsan\u00E1 spr\u00E1vn\u011B pro vzor r\u016F\u017Ee?",
+    new[] { "v lese, ve \u0161kole", "v lesu, ve \u0161kol\u011B", "v lese, ve \u0161kol\u011B" },
+    "Koncovky se \u0159\u00EDd\u00ED vzorem \u2013 u 6. p\u00E1du jednotn\u00E9ho \u010D\u00EDsla \u017Eensk\u00E9ho rodu a st\u0159edn\u00EDho rodu p\u0159eva\u017Euje -e."),
+
         };
     }
 

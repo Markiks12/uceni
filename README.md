@@ -16,10 +16,36 @@ nebo dlaždici vymění obsah, neotevře nové okno.
 Každý okruh má **stejnou učební stránku a stejný test**, takže se všechny předměty ovládají
 stejně a vypadají stejně.
 
-**Matematika má navíc místo na kreslení.** Na učební stránce je plocha vedle kartiček a v testu
-pod otázkou u **každé otázky**. Dá se na ni kreslit myší (nebo dotykovým perem) – třeba si tam
-spočítat příklad. Tlačítkem **„Smazat“** se plocha vyčistí; u každé nové otázky je plocha
-automaticky prázdná. Klik do plochy neposouvá test dál, takže se dá kreslit i po odpovědi.
+Dohromady je v aplikaci **452 otázek** (168 čeština, 138 chemie, 146 matematika) a u těžších
+okruhů jsou i náročnější příklady – rovnice se zlomky a závorkami, procenta s promilemi,
+oxidační čísla nebo vyjmenovaná slova v širších souvislostech.
+
+**Místo na kreslení mají všechny předměty.** Plocha je na učební stránce vedle kartiček,
+v učení krok za krokem i v testu pod otázkou u **každé otázky** – u češtiny, chemie i matematiky.
+Dá se na ni kreslit myší (nebo dotykovým perem) – třeba si tam spočítat příklad nebo načrtnout schéma.
+
+Plocha má v horní liště tyto nástroje:
+- **Barva pera** – šest barev (černá, modrá, červená, zelená, oranžová, fialová).
+- **Tloušťka pera** – tři tloušťky (tenká, střední, tlustá).
+- **Nástroje** – pero, guma, čára, obdélník a kruh (tvary se kreslí tažením myši).
+- **Zpět** – vrátí poslední tah (undo). **Smazat** – vyčistí celou plochu.
+- **Šipka nahoru** – otevře **samostatné velké okno jen na kreslení**.
+
+Tahy jsou **hladké** (zaoblené křivky) a kreslení je plynulé – plocha překresluje jen to,
+co je potřeba, takže se nic nekouše ani při dlouhém kreslení.
+
+**Velké okno na kreslení** je vlastní okno aplikace, ne jen zvětšená plocha. Otevře se
+samostatně, dá se na něm kreslit přes celou obrazovku a **nezavírá se samo** – zavřeš ho
+křížkem v rohu, tlačítkem **„← Zavřít“**, nebo klávesou **Esc**. Kresba je stejná jako
+v hlavním okně, takže se při přepnutí nic neztratí.
+
+U každé nové otázky je plocha automaticky prázdná. Klik do plochy neposouvá test dál,
+takže se dá kreslit i po odpovědi.
+
+**Soli se učí celý postup krok za krokem.** U okruhu „Názvosloví solí“ tlačítko **„Učit se“**
+otevře učení, které ukazuje **celý postup**: kroky se postupně odhalují, mezi nimi jsou barevné
+šipky, jak na sebe navazují, a na konci je výsledek. Dá se přepínat mezi dvěma směry:
+**z vzorce na název** a **z názvu na vzorec**. Každý krok má příklad s vysvětlením.
 
 ## Obrazovky
 
@@ -28,11 +54,16 @@ automaticky prázdná. Klik do plochy neposouvá test dál, takže se dá kresli
    Na této obrazovce **není** tlačítko Zpět (není se kam vracet).
 2. **Výběr okruhu** – dlaždice všech okruhů daného předmětu s krátkým popisem.
 3. **Učební stránka okruhu** – kartičky s pravidly v mřížce, tip, volba počtu otázek
-   (5 / 10 / 15, výchozí je 15) a tlačítko **„Vyzkoušet“**.
+   (5 / 10 / 15, výchozí je 15) a dvě tlačítka: **„Učit se“** a **„Vyzkoušet“**.
+   - **„Učit se“** otevře učení **krok za krokem**: jeden bod pravidla na velké kartě
+     s vysvětlením. Tlačítky „Další bod“ / „Předchozí bod“ (nebo kolečky dole) se prochází
+     všechny body; na posledním bodě „Vyzkoušet“ spustí test. Dá se tak učit i bez testu.
 4. **Test** – otázky se berou z banky daného okruhu, **každé spuštění vybere jinou sadu**
    a jiné pořadí odpovědí.
    - Správná odpověď → další otázka.
    - Špatná odpověď → vysvětlení, proč je odpověď špatná a která je správná, pak další otázka.
+     - Vysvětlení ukáže **tvoji odpověď**, **„Proč:“** (důvod, ne jen odpověď) a **správnou odpověď**.
+     - Na další otázku se jde tlačítkem **„Další otázka“** (u poslední otázky „Zobrazit výsledek“).
    - Pod odpověďmi je karta „Jak na to“ (jak test funguje).
    - Dole je pruh pokroku (jeden dílek = jedna otázka) a počítadlo „3 / 15“.
 5. **Výsledek** – hvězdičky podle přesnosti, kroužek s přesností v procentech, pochvalná zpráva,
@@ -42,6 +73,10 @@ automaticky prázdná. Klik do plochy neposouvá test dál, takže se dá kresli
 
 Na každé obrazovce kromě úvodní je vlevo nahoře tlačítko **„Zpět“** (funguje i tlačítko Zpět
 na myši a `Alt+←`).
+
+Všechno se pohybuje plynule: když přejedeš myší přes kartu, dlaždici, odpověď nebo tlačítko,
+jemně se zvedne, ztmavne stín a rozsvítí se okraj – bez skoků. Stejně plynule nabíhají otázky,
+vysvětlení a konfety.
 
 `Esc` zavře okno, `F11` přepíná maximalizované/okenní režim.
 
@@ -93,9 +128,14 @@ Věci, které nejdou poznat pouhým pohledem, se dají ověřit skripty v
 - `alltopics.ps1` – spustí všechny okruhy s 5, 10 a 15 otázkami a ověří, že každý
   test má správný počet otázek a že se opakování liší
 - `layouttest.ps1` – ověří, že se text ve všech kartičkách pravidel vejde bez ořezávání
-- `padtest.ps1` – ověří kreslení v matematice (kresba, mazání, prazdná plocha u nové
-  otázky, kresba zůstává v ploše, v češtině a chemii plocha není)
+- `padtest.ps1` – ověří kreslení u všech předmětů (kresba, barvy, tloušťka, nástroje,
+  guma, undo, smazání, prázdná plocha u nové otázky, kresba zůstává v ploše, učení solí)
+- `windowtest.ps1` – ověří samostatné velké okno na kreslení (otevření, kreslení,
+  sdílení kresby s hlavním oknem, že se samo nezavírá, a ruční zavření)
 - `countclick.ps1` – kliknutí na 5 / 10 / 15 opravdu nastaví počet otázek
+- `smoothtest.ps1` – ověří, že se hover efekty mění plynule (ne skokově)
+- `studytest.ps1` – ověří učení krok za krokem (otevření z učební stránky, další/předchozí bod,
+  spuštění testu na konci, plocha na kreslení u matematiky)
 
 ## Proč ne .exe?
 
@@ -111,7 +151,9 @@ nepodepsaných nově vytvořených `.exe` / `.dll`. Proto se okno skládá pří
 - `UceniApp\CzechLessons.cs` — obsah českého jazyka (pravidla a otázky)
 - `UceniApp\ChemistryLessons.cs` — obsah chemie (pravidla a otázky)
 - `UceniApp\MathLessons.cs` — obsah matematiky (pravidla a otázky)
-- `UceniApp\DrawingPad.cs` — místo na kreslení pro matematiku (učební stránka i test)
+- `UceniApp\DrawingPad.cs` — místo na kreslení pro všechny předměty (barvy, tloušťka, tvary, guma, undo)
+- `UceniApp\DrawWindow.cs` — samostatné velké okno jen na kreslení (zavírá se ručně)
+- `UceniApp\StudyScreen.cs` — učení krok za krokem (jeden bod pravidla na velké kartě)
 - `UceniApp\Rewards.cs` — body, řady, hvězdičky a konfety
 - `UceniApp\DevTools.cs` — pomocné metody jen pro vývoj (uložení obrazovky do PNG)
 - `run.ps1` — spojí `.cs` soubory, otevře okno maximalizované, přidá klávesy Esc/F11

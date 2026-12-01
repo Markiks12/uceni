@@ -144,6 +144,10 @@ public class StartForm : Form
         // Ucebni stranky a testy vsech okruhu.
         LessonInfoScreen info = screen as LessonInfoScreen;
         if (info != null) return "info:" + info.Topic.Title;
+        LessonStudyScreen study = screen as LessonStudyScreen;
+        if (study != null) return "study:" + study.Topic.Title;
+        SaltStudyScreen salt = screen as SaltStudyScreen;
+        if (salt != null) return "salt:" + salt.Topic.Title;
         LessonQuizScreen quiz = screen as LessonQuizScreen;
         if (quiz != null) return "quiz:" + quiz.Topic.Title;
         return "start";
@@ -173,6 +177,16 @@ public class StartForm : Form
         {
             LessonTopic topic = LessonCatalog.Find(name.Substring(5));
             if (topic != null) return new LessonQuizScreen(topic);
+        }
+        if (name != null && name.StartsWith("study:", StringComparison.Ordinal))
+        {
+            LessonTopic topic = LessonCatalog.Find(name.Substring(6));
+            if (topic != null) return new LessonStudyScreen(topic);
+        }
+        if (name != null && name.StartsWith("salt:", StringComparison.Ordinal))
+        {
+            LessonTopic topic = LessonCatalog.Find(name.Substring(5));
+            if (topic != null) return new SaltStudyScreen(topic);
         }
         return new StartScreen();
     }
@@ -256,13 +270,71 @@ public static class AppColors
 }
 
 /// <summary>
+/// Male pomocne vypocty pro plynule animace. Vsechny prechody (hover, tlacitka,
+/// karty) pouzivaji stejne "ease-out", takze pohyb je pohodlny a nerazantny.
+/// </summary>
+public static class Ease
+{
+    /// <summary>Zpomaleny konec: rychly rozjezd, jemne dojeti. Vstup i vystup 0..1.</summary>
+    public static float Out(float t)
+    {
+        if (t <= 0f) return 0f;
+        if (t >= 1f) return 1f;
+        float inv = 1f - t;
+        return 1f - inv * inv * inv;
+    }
+
+    /// <summary>Posun jedne hodnoty smerem k cilove o dany krok; nikdy neprekroci cil.</summary>
+    public static float Approach(float value, float target, float step)
+    {
+        if (value < target)
+        {
+            value += step;
+            return value > target ? target : value;
+        }
+        value -= step;
+        return value < target ? target : value;
+    }
+
+    /// <summary>Jemny "nabit" efekt: krivka 0..1 s kratkym rozkmitem na zacatku.</summary>
+    public static float Bounce(float t)
+    {
+        if (t <= 0f) return 0f;
+        if (t >= 1f) return 1f;
+        float c = 1.70158f;
+        float u = t - 1f;
+        return u * u * ((c + 1f) * u + c) + 1f;
+    }
+
+    /// <summary>Plynule prolnuti dvou barev (0 = prvni, 1 = druha).</summary>
+    public static Color Mix(Color a, Color b, float t)
+    {
+        if (t <= 0f) return a;
+        if (t >= 1f) return b;
+        int r = (int)(a.R + (b.R - a.R) * t);
+        int g = (int)(a.G + (b.G - a.G) * t);
+        int bl = (int)(a.B + (b.B - a.B) * t);
+        int alpha = (int)(a.A + (b.A - a.A) * t);
+        return Color.FromArgb(alpha, r, g, bl);
+    }
+}
+
+/// <summary>
 /// Zaklad kazde obrazovky. Kresli pozadi, hlavicku a - jen kdyz je kam se vracet -
 /// tlacitko Zpet vlevo nahore. Tlacitko je soucasti obrazovky, takze se da
 /// obrazovka vyfotografovat i mimo okno.
 /// </summary>
 public abstract class AppScreen : Control
 {
+    // Plynule hodnoty pro vsechny "jede se pres to mysi" efekty (0 = klid, 1 = plny efekt).
     private bool _backHover;
+    private float _backGlow;
+
+    /// <summary>Tlacitko Zpet ma plynule rozsviceni i stin misto skoku.</summary>
+    protected float BackGlow
+    {
+        get { return _backGlow; }
+    }
 
     protected bool BackVisible;      // tlacitko je na obrazovce videt
 
@@ -374,13 +446,16 @@ public abstract class AppScreen : Control
     private void PaintBackButton(Graphics g)
     {
         var rect = BackRect;
-        using (var shadow = new SolidBrush(Color.FromArgb(_backHover ? 28 : 18, AppColors.Shadow)))
-        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X, rect.Y + 3, rect.Width, rect.Height), 22f))
+        float glow = _backGlow;
+        int shadowAlpha = (int)(18 + 10 * glow);
+        int borderAlpha = (int)(210 + 20 * glow);
+        using (var shadow = new SolidBrush(Color.FromArgb(shadowAlpha, AppColors.Shadow)))
+        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X, rect.Y + 3 + (int)(glow * 2f), rect.Width, rect.Height), 22f))
         {
             g.FillPath(shadow, shadowPath);
         }
-        using (var fill = new SolidBrush(_backHover ? Color.White : Color.FromArgb(250, Color.White)))
-        using (var border = new Pen(Color.FromArgb(210, 222, 245), 1f))
+        using (var fill = new SolidBrush(Color.White))
+        using (var border = new Pen(Color.FromArgb(borderAlpha, 214, 226, 246), 1f))
         using (var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var arrowFont = new Font("Segoe UI", 17f, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var textBrush = new SolidBrush(AppColors.AccentBottom))
@@ -390,8 +465,9 @@ public abstract class AppScreen : Control
                 g.FillPath(fill, path);
                 g.DrawPath(border, path);
             }
-            g.DrawString("\u2190", arrowFont, textBrush, new PointF(32f, 23f));
-            g.DrawString("Zp\u011Bt", font, textBrush, new PointF(60f, 24f));
+            float dx = glow * 1.5f;
+            g.DrawString("\u2190", arrowFont, textBrush, new PointF(32f + dx, 23f));
+            g.DrawString("Zp\u011Bt", font, textBrush, new PointF(60f + dx, 24f));
         }
     }
 
@@ -416,17 +492,34 @@ public abstract class AppScreen : Control
     /// </summary>
     public static void PaintActionButton(Graphics g, Rectangle rect, string text, bool primary)
     {
+        PaintActionButton(g, rect, text, primary, 0f);
+    }
+
+    /// <summary>
+    /// Stejne tlacitko s plynulym "nadvzdusenim" pri prejeti mysi (hover 0..1).
+    /// Tlacitko se jemne zvedne, stin ztmavne a text se posune nahoru - zadny skok.
+    /// </summary>
+    public static void PaintActionButton(Graphics g, Rectangle rect, string text, bool primary, float hover)
+    {
+        if (hover < 0f) hover = 0f;
+        if (hover > 1f) hover = 1f;
+        int lift = (int)(hover * 3f);
+        var body = new Rectangle(rect.X, rect.Y - lift, rect.Width, rect.Height);
         float radius = rect.Height / 2f;
-        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X + 2, rect.Y + 8, rect.Width - 4, rect.Height), radius))
-        using (var shadow = new SolidBrush(Color.FromArgb(primary ? 62 : 16, primary ? AppColors.AccentBottom : AppColors.Shadow)))
+        int shadowDrop = 8 + (int)(hover * 3f);
+        int shadowAlpha = (primary ? 62 : 16) + (int)(hover * (primary ? 30 : 16));
+        using (var shadowPath = StartForm.RoundedRect(new Rectangle(body.X + 2, body.Y + shadowDrop, body.Width - 4, body.Height), radius))
+        using (var shadow = new SolidBrush(Color.FromArgb(shadowAlpha, primary ? AppColors.AccentBottom : AppColors.Shadow)))
         {
             g.FillPath(shadow, shadowPath);
         }
-        using (var path = StartForm.RoundedRect(rect, radius))
+        using (var path = StartForm.RoundedRect(body, radius))
         {
             if (primary)
             {
-                using (var fill = new LinearGradientBrush(rect, AppColors.AccentTop, AppColors.AccentBottom, LinearGradientMode.Vertical))
+                Color topColor = Ease.Mix(AppColors.AccentTop, Color.FromArgb(134, 172, 255), hover);
+                Color bottomColor = Ease.Mix(AppColors.AccentBottom, Color.FromArgb(84, 128, 246), hover);
+                using (var fill = new LinearGradientBrush(body, topColor, bottomColor, LinearGradientMode.Vertical))
                 {
                     g.FillPath(fill, path);
                 }
@@ -437,8 +530,8 @@ public abstract class AppScreen : Control
             }
             else
             {
-                using (var fill = new SolidBrush(Color.White))
-                using (var border = new Pen(Color.FromArgb(208, 220, 245), 1.4f))
+                using (var fill = new SolidBrush(Ease.Mix(Color.White, Color.FromArgb(244, 248, 255), hover)))
+                using (var border = new Pen(Ease.Mix(Color.FromArgb(208, 220, 245), Color.FromArgb(160, 186, 240), hover), 1.4f))
                 {
                     g.FillPath(fill, path);
                     g.DrawPath(border, path);
@@ -451,7 +544,7 @@ public abstract class AppScreen : Control
         {
             format.Alignment = StringAlignment.Center;
             format.LineAlignment = StringAlignment.Center;
-            g.DrawString(text, font, brush, rect, format);
+            g.DrawString(text, font, brush, body, format);
         }
     }
 
@@ -515,10 +608,9 @@ public abstract class AppScreen : Control
     {
         base.OnMouseMove(e);
         bool hover = BackShown && BackRect.Contains(e.Location);
-        if (hover != _backHover)
+        if (hover != (_backGlow > 0.5f))
         {
             _backHover = hover;
-            Invalidate(BackRect);
         }
         Cursor = IsHot(e.Location) ? Cursors.Hand : Cursors.Default;
     }
@@ -526,12 +618,28 @@ public abstract class AppScreen : Control
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        if (_backHover)
-        {
-            _backHover = false;
-            Invalidate(BackRect);
-        }
+        _backHover = false;
         Cursor = Cursors.Default;
+    }
+
+    /// <summary>
+    /// Jemny casovac pro vsechny obrazovky: plynule posouva hover efekty k cili.
+    /// Kdyz se nic nehybe, casovac prestane kreslit, aby nic nebezelo naprazdno.
+    /// </summary>
+    protected void AnimateBaseHover()
+    {
+        float target = (_backHover && BackShown) ? 1f : 0f;
+        if (Math.Abs(_backGlow - target) < 0.01f)
+        {
+            if (_backGlow != target)
+            {
+                _backGlow = target;
+                Invalidate(BackRect);
+            }
+            return;
+        }
+        _backGlow = Ease.Approach(_backGlow, target, 0.16f);
+        Invalidate(BackRect);
     }
 
     /// <summary>Je nad klikatelnym prvkem (tlacitko Zpet, karta, dlazdice)?</summary>
@@ -601,6 +709,9 @@ public class TileGridScreen : AppScreen
     private readonly int _gap;
     private readonly string _title;
     private readonly string _subtitle;
+    private readonly float[] _hover;
+    private int _hoverIndex = -1;
+    private Timer _hoverTimer;
 
     public TileGridScreen(string title, string subtitle, TileOption[] items,
                           int columns, int tileSize, int gap)
@@ -611,6 +722,80 @@ public class TileGridScreen : AppScreen
         _columns = columns;
         _tileSize = tileSize;
         _gap = gap;
+        _hover = new float[items.Length];
+    }
+
+    protected override void OnShownInWindow()
+    {
+        _hoverTimer = new Timer();
+        _hoverTimer.Interval = 16;
+        _hoverTimer.Tick += delegate { HoverTick(); };
+        _hoverTimer.Start();
+    }
+
+    protected override void OnLeavingScreen()
+    {
+        if (_hoverTimer != null)
+        {
+            _hoverTimer.Stop();
+            _hoverTimer.Dispose();
+            _hoverTimer = null;
+        }
+    }
+
+    /// <summary>Plynule zvedani dlazdice pri prejeti mysi.</summary>
+    private void HoverTick()
+    {
+        bool busy = false;
+        for (int i = 0; i < _hover.Length; i++)
+        {
+            float target = (_hoverIndex == i) ? 1f : 0f;
+            if (Math.Abs(_hover[i] - target) >= 0.01f)
+            {
+                _hover[i] = Ease.Approach(_hover[i], target, 0.15f);
+                busy = true;
+            }
+            else if (_hover[i] != target)
+            {
+                _hover[i] = target;
+            }
+        }
+        int before = (int)(BackGlow * 100f);
+        AnimateBaseHover();
+        if ((int)(BackGlow * 100f) != before) busy = true;
+        if (busy)
+        {
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        int hover = -1;
+        for (int i = 0; i < _items.Length; i++)
+        {
+            if (TileBounds(i).Contains(e.Location))
+            {
+                hover = i;
+                break;
+            }
+        }
+        if (hover != _hoverIndex)
+        {
+            _hoverIndex = hover;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        if (_hoverIndex != -1)
+        {
+            _hoverIndex = -1;
+            Invalidate();
+        }
+        base.OnMouseLeave(e);
     }
 
     public TileOption[] Items
@@ -708,21 +893,30 @@ public class TileGridScreen : AppScreen
         Rectangle[] all = AllTileBounds();
         for (int i = 0; i < all.Length; i++)
         {
-            PaintTile(g, _items[i], all[i]);
+            float hover = i < _hover.Length ? Ease.Out(_hover[i]) : 0f;
+            PaintTile(g, _items[i], all[i], hover);
         }
     }
 
     protected virtual void PaintTile(Graphics g, TileOption item, Rectangle tile)
     {
+        PaintTile(g, item, tile, 0f);
+    }
+
+    protected virtual void PaintTile(Graphics g, TileOption item, Rectangle tile, float hover)
+    {
         int inner = Math.Min(tile.Width, tile.Height) - 16;
-        int side = inner;
+        float grow = 1f + 0.03f * hover;
+        int side = (int)(inner * grow);
         int left = tile.X + (tile.Width - side) / 2;
-        int top = tile.Y + (tile.Height - side) / 2 - 4;
+        int top = tile.Y + (tile.Height - side) / 2 - 4 - (int)(hover * 7f);
         var rect = new Rectangle(left, top, side, side);
         float radius = side * 0.20f;
 
-        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X + 2, rect.Y + 10, rect.Width - 4, rect.Height), radius))
-        using (var shadowBrush = new SolidBrush(Color.FromArgb(30, AppColors.Shadow)))
+        int shadowAlpha = 30 + (int)(hover * 24f);
+        int shadowDrop = 10 + (int)(hover * 8f);
+        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X + 2, rect.Y + shadowDrop, rect.Width - 4, rect.Height), radius))
+        using (var shadowBrush = new SolidBrush(Color.FromArgb(shadowAlpha, AppColors.Shadow)))
         using (var path = StartForm.RoundedRect(rect, radius))
         using (var fill = new LinearGradientBrush(rect, item.Top, item.Bottom, LinearGradientMode.Vertical))
         using (var edge = new Pen(Color.FromArgb(90, Color.White), 1.4f))
@@ -1115,6 +1309,8 @@ public class StartScreen : AppScreen
     private readonly Color[] _tops = { AppColors.AccentTop, AppColors.GreenTop, AppColors.OrangeTop };
     private readonly Color[] _bottoms = { AppColors.AccentBottom, AppColors.GreenBottom, AppColors.OrangeBottom };
     private readonly float[] _progress = { 0f, 0f, 0f };
+    private readonly float[] _hover = { 0f, 0f, 0f };
+    private int _hoverIndex = -1;
     private readonly Timer _introTimer;
     private int _introTick;
 
@@ -1160,8 +1356,55 @@ public class StartScreen : AppScreen
                 allDone = false;
             }
         }
+
+        // Plynule zvedani karty pri prejeti mysi.
+        bool hoverRunning = false;
+        for (int i = 0; i < _hover.Length; i++)
+        {
+            float target = (_hoverIndex == i) ? 1f : 0f;
+            if (Math.Abs(_hover[i] - target) >= 0.01f)
+            {
+                _hover[i] = Ease.Approach(_hover[i], target, 0.14f);
+                hoverRunning = true;
+            }
+            else if (_hover[i] != target)
+            {
+                _hover[i] = target;
+            }
+        }
+
+        AnimateBaseHover();
         Invalidate();
-        if (allDone) _introTimer.Stop();
+        if (allDone && !hoverRunning) _introTimer.Stop();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        int hover = -1;
+        for (int i = 0; i < _titles.Length; i++)
+        {
+            if (CardBounds(i).Contains(e.Location))
+            {
+                hover = i;
+                break;
+            }
+        }
+        if (hover != _hoverIndex)
+        {
+            _hoverIndex = hover;
+            _introTimer.Start();
+        }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        if (_hoverIndex != -1)
+        {
+            _hoverIndex = -1;
+            _introTimer.Start();
+        }
+        base.OnMouseLeave(e);
     }
 
     protected override void OnResize(EventArgs e)
@@ -1180,8 +1423,9 @@ public class StartScreen : AppScreen
         side = Math.Max(120, Math.Min(side, 500));
         int total = side * count + Gap * (count - 1);
         int left = (Width - total) / 2;
-        // Cely blok karet je posunuty o kousek nize ke st\u0159edu plochy okna.
-        int top = topStart + Math.Max(0, (freeHeight - side) / 2 + 12);
+        // Cely blok karet je svisle vycentrovany mezi hlavickou a spodkem okna,
+        // aby nad kartami i pod nimi zustalo stejne misto.
+        int top = topStart + Math.Max(0, (freeHeight - side) / 2);
         if (top + side > Height - 16)
         {
             top = Height - 16 - side;
@@ -1259,17 +1503,20 @@ public class StartScreen : AppScreen
     private void PaintCard(Graphics g, int index, Rectangle area)
     {
         float t = EaseOut(_progress[index]);
+        float hover = Ease.Out(_hover[index]);
         int inner = Math.Min(area.Width, area.Height) - 20;
-        float grow = 0.92f + 0.08f * t;
+        float grow = 0.92f + 0.08f * t + 0.035f * hover;
         int size = (int)(inner * grow);
         if (size <= 0) return;
         int left = area.X + (area.Width - size) / 2;
-        int top = area.Y + (area.Height - size) / 2 - 4;
+        int top = area.Y + (area.Height - size) / 2 - 4 - (int)(hover * 8f);
         var rect = new Rectangle(left, top, size, size);
         float radius = size * 0.16f;
 
-        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X + 2, rect.Y + 14, rect.Width - 4, rect.Height), radius))
-        using (var shadowBrush = new SolidBrush(Color.FromArgb(34, AppColors.Shadow)))
+        int shadowAlpha = (int)(34 + 26 * hover);
+        int shadowDrop = 14 + (int)(hover * 10f);
+        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X + 2, rect.Y + shadowDrop, rect.Width - 4, rect.Height), radius))
+        using (var shadowBrush = new SolidBrush(Color.FromArgb(shadowAlpha, AppColors.Shadow)))
         using (var path = StartForm.RoundedRect(rect, radius))
         using (var fill = new LinearGradientBrush(rect, _tops[index], _bottoms[index], LinearGradientMode.Vertical))
         using (var edge = new Pen(Color.FromArgb(90, Color.White), 1.6f))
@@ -2674,16 +2921,16 @@ public static class SubjectIconPainter
     /// <summary>Symboly +, \u2212, \u00D7, \u00F7 v zaoblenych dlazdicich.</summary>
     private static void PaintMath(Graphics g, PointF c, float s)
     {
-        float gap = s * 0.035f;
-        float tile = (s * 0.56f - gap) / 2f;
+        float gap = s * 0.045f;
+        float tile = (s * 0.64f - gap) / 2f;
         float startX = c.X - (tile + gap / 2f);
         float startY = c.Y - (tile + gap / 2f);
 
         string[] symbols = { "+", "\u00D7", "\u2212", "\u00F7" };
-        using (var tileBrush = new SolidBrush(Color.FromArgb(235, Color.White)))
-        using (var tileEdge = new Pen(Color.White, s * 0.03f))
+        using (var tileBrush = new SolidBrush(Color.FromArgb(240, Color.White)))
+        using (var tileEdge = new Pen(Color.White, s * 0.04f))
         using (var symbolBrush = new SolidBrush(AppColors.OrangeBottom))
-        using (var symbolFont = new Font("Segoe UI", tile * 0.62f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var symbolFont = new Font("Segoe UI", tile * 0.66f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Center;

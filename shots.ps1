@@ -19,7 +19,7 @@ $usings = @(
     "using System.Data;"
 )
 $fileLines = @()
-foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "Rewards.cs", "DevTools.cs")) {
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StudyScreen.cs", "SaltStudy.cs", "SaltStudyScreen.cs", "Rewards.cs", "DevTools.cs")) {
     $fileLines += [System.IO.File]::ReadAllLines((Join-Path $app $name)) | Where-Object { $_ -notmatch '^\s*using .*;$' }
 }
 $source = ($usings + $fileLines) -join "`r`n"
@@ -81,6 +81,45 @@ Click-Screen $topics ([DevTools]::Call($topics, "TileBounds", 0))
 $info = $form.Controls[0]
 Save-Screen $info (Join-Path $Out "03-pravopis-info.png")
 
+# Plocha na kresleni ma kazdy okruh - ukazeme ji s nakreslenou carou
+# a pak zvetsenou pres celou obrazovku.
+$padField = $info.GetType().GetField("_pad", $flags).GetValue($info)
+if ($padField -ne $null) {
+    $pad = [DevTools]::Run($info, "PadRect")
+    $ink = $padField.InkRect($pad)
+    $type = $info.GetType()
+    $down = $type.GetMethod("OnMouseDown", $flags)
+    $move = $type.GetMethod("OnMouseMove", $flags)
+    $up = $type.GetMethod("OnMouseUp", $flags)
+    $from = [System.Drawing.Point]::new($ink.X + 30, $ink.Y + 30)
+    $to = [System.Drawing.Point]::new($ink.X + 220, $ink.Y + 120)
+    $down.Invoke($info, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $from.X, $from.Y, 0))) | Out-Null
+    for ($i = 1; $i -le 8; $i++) {
+        $x = $from.X + [int](($to.X - $from.X) * $i / 8)
+        $y = $from.Y + [int](($to.Y - $from.Y) * $i / 8)
+        $move.Invoke($info, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $x, $y, 0))) | Out-Null
+    }
+    $up.Invoke($info, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $to.X, $to.Y, 0))) | Out-Null
+    Save-Screen $info (Join-Path $Out "03a-plocha.png")
+    # Velke okno jen na kresleni - ukazka (okno se otevre a zase zavre, aby ho snimek zachytil).
+    $big = New-Object DrawWindow($padField, $info.Topic.Top, $info.Topic.Bottom)
+    $big.ClientSize = [System.Drawing.Size]::new(1180, 820)
+    $big.CreateControl()
+    Save-Screen $big (Join-Path $Out "03c-plocha-velka.png")
+    $big.Dispose()
+}
+
+# Ucit se - krok za krokem.
+Click-Screen $info ([DevTools]::Call($info, "StudyButtonRect", $info.Width))
+$study = $form.Controls[0]
+Write-Host ("  uceni: " + $study.GetType().Name + ", bodu = " + $study.StepCount)
+# Prejdi na druhy bod, aby bylo videt, ze to krokuje.
+Click-Screen $study ([DevTools]::Run($study, "NextRect"))
+Save-Screen $study (Join-Path $Out "03b-uceni-bod.png")
+# Zpet na ucebni stranku.
+Click-Screen $study ([AppScreen]::BackRect)
+$info = $form.Controls[0]
+
 Click-Screen $info ([DevTools]::Call($info, "StartButtonRect", $info.Width))
 $quiz = $form.Controls[0]
 $quiz.StopAnimations()
@@ -101,7 +140,7 @@ for ($n = 0; $n -lt 40; $n++) {
     if (-not $quiz.IsAnswered) {
         Click-Screen $quiz ([DevTools]::Call($quiz, "AnswerRect", $qq.Correct))
     }
-    Click-Screen $quiz ([DevTools]::Run($quiz, "QuestionCardRect"))
+    Click-Screen $quiz ([DevTools]::Run($quiz, "FeedbackButtonRect"))
 }
 Save-Screen $quiz (Join-Path $Out "06-test-vysledek.png")
 Write-Host ("  vysledek: " + $quiz.CorrectCount() + "/" + $quiz.Questions.Length)
@@ -128,6 +167,19 @@ Click-Screen $chem ([DevTools]::Call($chem, "TileBounds", 5))
 $chemInfo = $form.Controls[0]
 Write-Host ("  chemie info: " + $chemInfo.GetType().Name)
 Save-Screen $chemInfo (Join-Path $Out "08-chemie-soli-info.png")
+
+# Uceni soli se sipkami - krok za krokem, ukazeme odhalene kroky.
+Click-Screen $chemInfo ([DevTools]::Call($chemInfo, "StudyButtonRect", $chemInfo.Width))
+$saltStudy = $form.Controls[0]
+Write-Host ("  uceni soli: " + $saltStudy.GetType().Name)
+if ($saltStudy.GetType().Name -eq "SaltStudyScreen") {
+    Click-Screen $saltStudy ([DevTools]::Run($saltStudy, "NextRect"))
+    Click-Screen $saltStudy ([DevTools]::Run($saltStudy, "NextRect"))
+    Save-Screen $saltStudy (Join-Path $Out "08b-soli-uceni.png")
+    Click-Screen $saltStudy ([AppScreen]::BackRect)
+    $chemInfo = $form.Controls[0]
+}
+
 Click-Screen $chemInfo ([DevTools]::Call($chemInfo, "StartButtonRect", $chemInfo.Width))
 $chemQuiz = $form.Controls[0]
 $chemQuiz.StopAnimations()

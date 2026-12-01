@@ -91,6 +91,28 @@ public static class MathLessons
             Q("Jak\u00FD krok je spr\u00E1vn\u00FD p\u0159i \u0159e\u0161en\u00ED rovnice 2x + 3 = 11 jako prvn\u00ED?",
                 new[] { "Ode\u010D\u00EDst 3 na obou stran\u00E1ch", "Vyd\u011Blit 11 dvojkou", "P\u0159i\u010D\u00EDst 2 na obou stran\u00E1ch" },
                 "Nejd\u0159\u00EDv se zbav\u00EDme s\u010D\u00EDtance 3, teprve potom d\u011Bl\u00EDme n\u00E1sobkem."),
+Q("Vy\u0159e\u0161 rovnici 5(x - 2) = 3x + 8.",
+    new[] { "x = 9", "x = 3", "x = 7" },
+    "Rozn\u00E1sob\u00EDme: 5x - 10 = 3x + 8. Ode\u010Dteme 3x: 2x - 10 = 8. P\u0159i\u010Dteme 10: 2x = 18, tak\u017Ee x = 9."),
+Q("Vy\u0159e\u0161 rovnici x/3 + 2 = 5.",
+    new[] { "x = 9", "x = 15", "x = 3" },
+    "Ode\u010Dteme 2: x/3 = 3. Vyn\u00E1sob\u00EDme 3: x = 9."),
+Q("Rovnice 2x + 3 = 2x + 7 m\u00E1 kolik \u0159e\u0161en\u00ED?",
+    new[] { "\u017D\u00E1dn\u00E9", "Pr\u00E1v\u011B jedno", "Nekone\u010Dn\u011B mnoho" },
+    "Po ode\u010Dten\u00ED 2x vyjde 3 = 7, co\u017E nen\u00ED pravda. Rovnice proto nem\u00E1 \u017E\u00E1dn\u00E9 \u0159e\u0161en\u00ED."),
+Q("Vy\u0159e\u0161 rovnici 0,5x + 4 = 7.",
+    new[] { "x = 6", "x = 3", "x = 14" },
+    "Ode\u010Dteme 4: 0,5x = 3. Vyn\u00E1sob\u00EDme 2: x = 6."),
+Q("Vy\u0159e\u0161 rovnici 7 - 2x = 1.",
+    new[] { "x = 3", "x = 4", "x = 8" },
+    "P\u0159esuneme: -2x = 1 - 7 = -6. Vyd\u011Bl\u00EDme -2: x = 3."),
+Q("Vy\u0159e\u0161 rovnici -3(x + 1) = 6.",
+    new[] { "x = -3", "x = 3", "x = -1" },
+    "Vyd\u011Bl\u00EDme -3: x + 1 = -2. Ode\u010Dteme 1: x = -3."),
+Q("Vy\u0159e\u0161 rovnici (x + 1)/2 = (x - 1)/3.",
+    new[] { "x = -5", "x = 5", "x = 1" },
+    "Vyn\u00E1sob\u00EDme 6: 3(x + 1) = 2(x - 1). Rozn\u00E1sob\u00EDme: 3x + 3 = 2x - 2. Ode\u010Dteme 2x: x + 3 = -2, tak\u017Ee x = -5."),
+
         };
     }
 
@@ -179,6 +201,22 @@ public static class MathLessons
             Q("Kolik je 0,5 % z 1000?",
                 new[] { "5", "50", "0,5" },
                 "0,5 % = 0,005. 1000 \u00B7 0,005 = 5."),
+Q("Cena 800 K\u010D se zv\u00FD\u0161\u00ED o 15 %. Kolik stoj\u00ED po zdra\u017Een\u00ED?",
+    new[] { "920 K\u010D", "880 K\u010D", "120 K\u010D" },
+    "15 % z 800 = 120. Nov\u00E1 cena je 800 + 120 = 920 K\u010D."),
+Q("Z 250 \u017E\u00E1k\u016F jich 60 % chod\u00ED do krou\u017Eku. Kolik \u017E\u00E1k\u016F ho nenav\u0161t\u011Bvuje?",
+    new[] { "100", "150", "60" },
+    "60 % z 250 = 150, kte\u0159\u00ED chod\u00ED. Zb\u00FDv\u00E1 250 - 150 = 100."),
+Q("Cena klesla z 500 K\u010D na 400 K\u010D. O kolik procent \u0161la dol\u016F?",
+    new[] { "20 %", "25 %", "100 %" },
+    "Zm\u011Bna je 100 K\u010D. 100/500 = 0,2, tj. 20 %."),
+Q("Kolik je 1 promile z 4000?",
+    new[] { "4", "40", "400" },
+    "Promile je tis\u00EDcina: 4000 / 1000 = 4."),
+Q("Jak\u00E9 \u010D\u00EDslo je 150 % z 60?",
+    new[] { "90", "40", "210" },
+    "150/100 \u00B7 60 = 1,5 \u00B7 60 = 90."),
+
         };
     }
 

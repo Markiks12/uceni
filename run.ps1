@@ -26,7 +26,7 @@ $usings = @(
     "using System.Data;"
 )
 $fileLines = @()
-foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "Rewards.cs", "DevTools.cs")) {
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StudyScreen.cs", "SaltStudy.cs", "SaltStudyScreen.cs", "Rewards.cs", "DevTools.cs")) {
     $path = Join-Path $PSScriptRoot (Join-Path "UceniApp" $name)
     $fileLines += [System.IO.File]::ReadAllLines($path) | Where-Object { $_ -notmatch '^\s*using .*;$' }
 }

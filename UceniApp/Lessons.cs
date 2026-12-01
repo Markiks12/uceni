@@ -25,7 +25,7 @@ public sealed class LessonTopic
     public LessonTopic(string title, string subtitle, string tip,
                        string[] ruleTitles, string[] rules,
                        QuizQuestion[] bank, Color top, Color bottom)
-        : this(title, subtitle, tip, ruleTitles, rules, bank, top, bottom, false)
+        : this(title, subtitle, tip, ruleTitles, rules, bank, top, bottom, true)
     {
     }
 
@@ -62,7 +62,7 @@ public sealed class LessonTopic
     public Color Top { get { return _top; } }
     public Color Bottom { get { return _bottom; } }
 
-    /// <summary>Okruh ma pri sobe misto na kresleni (pomucku k pocitani).</summary>
+    /// <summary>Okruh ma pri sobe misto na kresleni - ted maji plochu vsechny okruhy.</summary>
     public bool HasPad { get { return _hasPad; } }
 }
 
@@ -72,6 +72,12 @@ public sealed class LessonTopic
 public static class LessonCatalog
 {
     private static Dictionary<string, LessonTopic> _topics;
+
+    /// <summary>Je to okruh soli? Ten ma vlastni uceni se sipkami.</summary>
+    public static bool IsSaltTopic(LessonTopic topic)
+    {
+        return topic != null && topic.Title == "N\u00E1zvoslov\u00ED sol\u00ED";
+    }
 
     /// <summary>Vrati okruh podle nazvu (vsechny okruhy maji jedinecny nazev).</summary>
     public static LessonTopic Find(string title)
@@ -194,7 +200,11 @@ public class LessonInfoScreen : AppScreen
 {
     private readonly LessonTopic _topic;
     private readonly DrawingPad _pad;
-    private int _hoverStart = -1;
+    private readonly Timer _animTimer;
+    private float _startGlow;
+    private float _studyGlow;
+    private bool _startHover;
+    private bool _studyHover;
 
     public LessonInfoScreen(LessonTopic topic)
     {
@@ -204,6 +214,60 @@ public class LessonInfoScreen : AppScreen
         {
             StartForm.ChosenQuestionCount = 15;
         }
+        _animTimer = new Timer();
+        _animTimer.Interval = 16;
+        _animTimer.Tick += delegate { AnimTick(); };
+    }
+
+    /// <summary>Plynule posuny hover efektu - tlacitko se zvedne a Zpet se rozsviti.</summary>
+    private void AnimTick()
+    {
+        bool busy = false;
+        float startTarget = _startHover ? 1f : 0f;
+        if (Math.Abs(_startGlow - startTarget) >= 0.01f)
+        {
+            _startGlow = Ease.Approach(_startGlow, startTarget, 0.15f);
+            busy = true;
+        }
+        else if (_startGlow != startTarget)
+        {
+            _startGlow = startTarget;
+        }
+
+        int before = (int)(BackGlow * 100f);
+        AnimateBaseHover();
+        if ((int)(BackGlow * 100f) != before) busy = true;
+
+        float studyTarget = _studyHover ? 1f : 0f;
+        if (Math.Abs(_studyGlow - studyTarget) >= 0.01f)
+        {
+            _studyGlow = Ease.Approach(_studyGlow, studyTarget, 0.15f);
+            busy = true;
+        }
+        else if (_studyGlow != studyTarget)
+        {
+            _studyGlow = studyTarget;
+        }
+
+        Invalidate(StartButtonRect(Width));
+        Invalidate(StudyButtonRect(Width));
+        Invalidate(BackRect);
+        if (!busy)
+        {
+            _animTimer.Stop();
+            Invalidate(StartButtonRect(Width));
+        }
+    }
+
+    protected override void OnShownInWindow()
+    {
+        _animTimer.Start();
+    }
+
+    protected override void OnLeavingScreen()
+    {
+        _animTimer.Stop();
+        _animTimer.Dispose();
     }
 
     public LessonTopic Topic
@@ -240,19 +304,18 @@ public class LessonInfoScreen : AppScreen
         int gap = 16;
         int count = _topic.RuleTitles.Length;
 
-        // U matematiky je vpravo misto na kresleni, karty se proto vejdou do leve casti.
+        // Vpravo je misto na kresleni, karty se proto vejdou do leve casti.
+        // Pocet sloupcu urcuje pocet pravidel, ne pritomnost plochy - karty tak
+        // zustanou ctive i tehdy, kdyz je vedle nich plocha na kresleni.
         int gridWidth = w;
-        int columns;
+        int columns = count <= 6 ? 3 : 4;
         if (_topic.HasPad)
         {
             Rectangle pad = PadRect();
             gridWidth = pad.Left - left - gap;
-            // Karty potrebuji dost siroke, aby se text zalomil po slovech - dva sloupce.
-            columns = 2;
-        }
-        else
-        {
-            columns = count <= 6 ? 3 : 4;
+            // Pri sesti pravidlech se tri sloupce vedle uzke plochy vejdou, pri
+            // vetsim poctu staci dva sloupce se sirsimi kartami.
+            if (count > 6) columns = 2;
         }
         int rows = (count + columns - 1) / columns;
         int cardWidth = (gridWidth - gap * (columns - 1)) / columns;
@@ -268,22 +331,36 @@ public class LessonInfoScreen : AppScreen
         return result;
     }
 
-    /// <summary>Sirka plochy na kresleni vedle karticek.</summary>
+    /// <summary>Sirka plochy na kresleni vedle karticek (uzka, aby zbyllo misto na karty).</summary>
     private int PadWidth()
     {
-        return Math.Min(360, ContentWidth() / 3);
+        return Math.Min(300, ContentWidth() / 3);
     }
 
-    /// <summary>Misto na kresleni vpravo vedle karticek (jen u matematiky).</summary>
+    /// <summary>Misto na kresleni vpravo vedle karticek, nebo pres celou obrazovku.</summary>
     public Rectangle PadRect()
     {
+        if (_pad != null && _pad.Expanded)
+        {
+            // Zvetsena plocha pouzije celou obrazovku pod tlacitkem Zpet.
+            int margin = 24;
+            return new Rectangle(margin, ContentTop - 60, Width - margin * 2, Height - (ContentTop - 60) - margin);
+        }
         int w = PadWidth();
         int count = _topic.RuleTitles.Length;
-        int rows = (count + 1) / 2;
+        // Plocha zacina ve stejne vysce jako mrizka karticek (se stejnym poctem radku).
+        int columns = count <= 6 ? 3 : 2;
+        int rows = (count + columns - 1) / columns;
         int top = GridTop(rows);
         // Plocha konci nad tipem, stejne jako mrizka karticek.
         int bottom = CountButtonRects(Width)[0].Top - 82;
         return new Rectangle(Width - (Width - ContentWidth()) / 2 - w, top, w, Math.Max(160, bottom - top));
+    }
+
+    /// <summary>Je plocha na kresleni zvetsena pres celou obrazovku?</summary>
+    private bool PadExpanded
+    {
+        get { return _pad != null && _pad.Expanded; }
     }
 
     /// <summary>Vyska jedne karticky s pravidlem.</summary>
@@ -294,8 +371,7 @@ public class LessonInfoScreen : AppScreen
         // Karty musi skoncit nad tipem a nad volbou poctu otazek.
         int bottom = CountButtonRects(Width)[0].Top - 82;
         int availableHeight = bottom - top;
-        // U matematiky je karet mene sloupcu, takze se text musi vejit do vyssi karty.
-        int maxHeight = _topic.HasPad ? 190 : 170;
+        int maxHeight = 190;
         return Math.Max(72, Math.Min(maxHeight, (availableHeight - gap * (rows - 1)) / rows));
     }
 
@@ -311,12 +387,36 @@ public class LessonInfoScreen : AppScreen
         return top + (availableHeight - totalHeight) / 2;
     }
 
-    /// <summary>Tlacitko "Vyzkouset".</summary>
+    /// <summary>Tlacitko "Vyzkouset". Dve tlacitka stoji uprostred jako jedna skupina.</summary>
     public Rectangle StartButtonRect(int width)
     {
         int buttonWidth = 300;
         int height = 58;
-        return new Rectangle((width - buttonWidth) / 2, Height - 88, buttonWidth, height);
+        int left = (width - ButtonsWidth()) / 2 + StudyButtonWidth() + ButtonsGap();
+        return new Rectangle(left, Height - 88, buttonWidth, height);
+    }
+
+    /// <summary>Tlacitko "Ucit se" - krok za krokem bez testu.</summary>
+    public Rectangle StudyButtonRect(int width)
+    {
+        int height = 58;
+        int left = (width - ButtonsWidth()) / 2;
+        return new Rectangle(left, Height - 88, StudyButtonWidth(), height);
+    }
+
+    private static int StudyButtonWidth()
+    {
+        return 240;
+    }
+
+    private static int ButtonsGap()
+    {
+        return 18;
+    }
+
+    private static int ButtonsWidth()
+    {
+        return StudyButtonWidth() + ButtonsGap() + 300;
     }
 
     /// <summary>Volby poctu otazek (5, 10 nebo 15) v jednom pruhu pod kartickami.</summary>
@@ -354,11 +454,17 @@ public class LessonInfoScreen : AppScreen
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        int hover = StartButtonRect(Width).Contains(e.Location) ? 0 : -1;
-        if (hover != _hoverStart)
+        bool hover = StartButtonRect(Width).Contains(e.Location);
+        if (hover != _startHover)
         {
-            _hoverStart = hover;
-            Invalidate(StartButtonRect(Width));
+            _startHover = hover;
+            _animTimer.Start();
+        }
+        bool studyHover = StudyButtonRect(Width).Contains(e.Location);
+        if (studyHover != _studyHover)
+        {
+            _studyHover = studyHover;
+            _animTimer.Start();
         }
         if (_pad != null)
         {
@@ -376,20 +482,37 @@ public class LessonInfoScreen : AppScreen
         if (_pad == null || e.Button != MouseButtons.Left) return;
         if (_pad.MouseDown(PadRect(), e.Location))
         {
+            // Klik na sipku zvetseni otevre samostatne okno jen na kresleni.
+            if (_pad.TakeExpandRequest())
+            {
+                OpenDrawWindow();
+                return;
+            }
             Invalidate(PadRect());
         }
+    }
+
+    /// <summary>Otevre samostatne okno jen na kresleni (sdili stejnou plochu).</summary>
+    private void OpenDrawWindow()
+    {
+        var window = new DrawWindow(_pad, _topic.Top, _topic.Bottom, this);
+        window.Show();
+        window.Activate();
     }
 
     protected override bool IsHot(Point p)
     {
         if (base.IsHot(p)) return true;
+        if (_pad != null && _pad.Contains(PadRect(), p)) return true;
+        // Ve zvetsene plose nic jineho klikat nelze.
+        if (PadExpanded) return false;
         if (StartButtonRect(Width).Contains(p)) return true;
+        if (StudyButtonRect(Width).Contains(p)) return true;
         Rectangle[] counts = CountButtonRects(Width);
         for (int i = 0; i < counts.Length; i++)
         {
             if (counts[i].Contains(p)) return true;
         }
-        if (_pad != null && _pad.Contains(PadRect(), p)) return true;
         return false;
     }
 
@@ -417,6 +540,8 @@ public class LessonInfoScreen : AppScreen
         if (BackShown && BackRect.Contains(e.Location)) return;
         // Klik do plochy na kresleni otevira test jen tehdy, kdyz to neni kresleni.
         if (_pad != null && _pad.Contains(PadRect(), e.Location)) return;
+        // Ve zvetsene plose se nic jineho nedela.
+        if (PadExpanded) return;
 
         Rectangle[] counts = CountButtonRects(Width);
         int[] values = CountChoices();
@@ -428,6 +553,20 @@ public class LessonInfoScreen : AppScreen
                 Invalidate(true);
                 return;
             }
+        }
+
+        if (StudyButtonRect(Width).Contains(e.Location) && Host != null)
+        {
+            // Soli maji vlastni uceni krok za krokem (vzorec <-> nazev se sipkami).
+            if (LessonCatalog.IsSaltTopic(_topic))
+            {
+                Host.Push(new SaltStudyScreen(_topic));
+            }
+            else
+            {
+                Host.Push(new LessonStudyScreen(_topic));
+            }
+            return;
         }
 
         if (StartButtonRect(Width).Contains(e.Location) && Host != null)
@@ -445,6 +584,12 @@ public class LessonInfoScreen : AppScreen
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
+        if (PadExpanded && _pad != null)
+        {
+            // Zvetsena plocha zakryje zbytek obrazovky, takze je jen plocha a Zpet.
+            _pad.Paint(g, PadRect(), _topic.Top, _topic.Bottom);
+            return;
+        }
         PaintRuleCards(g);
         if (_pad != null)
         {
@@ -452,7 +597,8 @@ public class LessonInfoScreen : AppScreen
         }
         PaintTip(g);
         PaintCountChoices(g);
-        PaintActionButton(g, StartButtonRect(Width), "Vyzkou\u0161et", true);
+        PaintActionButton(g, StudyButtonRect(Width), "U\u010Dit se", false, Ease.Out(_studyGlow));
+        PaintActionButton(g, StartButtonRect(Width), "Vyzkou\u0161et", true, Ease.Out(_startGlow));
     }
 
     private void PaintRuleCards(Graphics g)
@@ -626,10 +772,12 @@ public class LessonQuizScreen : AppScreen
     private string _rewardText;
     private string _rewardTextKey;
     private Rectangle _feedbackRect;
+    private float _feedbackButtonHover;
     private Rectangle _rewardRect;
     private ConfettiBurst _confetti;
     private bool _confettiStarted;
     private readonly DrawingPad _pad;
+    private Point _mouse;
     private readonly Timer _timer;
 
     public LessonQuizScreen(LessonTopic topic)
@@ -757,12 +905,18 @@ public class LessonQuizScreen : AppScreen
             _rewardOpacity = Math.Max(0f, _rewardOpacity - 0.018f);
             animating = true;
         }
+        // Hover odpovedi se plynule rozsvici i zhasne - zadny skok.
         for (int i = 0; i < _answerHover.Length; i++)
         {
-            if (_answerHover[i] > 0f)
+            float target = (!_finished && i < _questions[_index].Options.Length && AnswerRect(i).Contains(_mouse)) ? 1f : 0f;
+            if (Math.Abs(_answerHover[i] - target) >= 0.01f)
             {
-                _answerHover[i] = Math.Max(0f, _answerHover[i] - 0.12f);
+                _answerHover[i] = Ease.Approach(_answerHover[i], target, 0.16f);
                 animating = true;
+            }
+            else if (_answerHover[i] != target)
+            {
+                _answerHover[i] = target;
             }
         }
         if (_confetti != null && _confetti.IsActive())
@@ -770,9 +924,25 @@ public class LessonQuizScreen : AppScreen
             _confetti.Step(Height);
             animating = true;
         }
-        if (!animating && _intro >= 1f && _feedbackIntro >= 1f && _rewardOpacity <= 0f)
+        // Tlacitko "Dalsi otazka" se take plynule rozsvici.
+        float buttonTarget = _answered && !_finished && FeedbackButtonRect().Contains(_mouse) ? 1f : 0f;
+        if (Math.Abs(_feedbackButtonHover - buttonTarget) >= 0.01f)
         {
-            // Nic se nehybe - kresli se jen na vyzadani.
+            _feedbackButtonHover = Ease.Approach(_feedbackButtonHover, buttonTarget, 0.16f);
+            animating = true;
+        }
+        else if (_feedbackButtonHover != buttonTarget)
+        {
+            _feedbackButtonHover = buttonTarget;
+        }
+        int glowBefore = (int)(BackGlow * 100f);
+        AnimateBaseHover();
+        if ((int)(BackGlow * 100f) != glowBefore) animating = true;
+
+        // Kdyz se nic nehybe, casovac prestane kreslit, aby nic nebezelo naprazdno.
+        if (!animating)
+        {
+            _timer.Stop();
         }
         Invalidate();
     }
@@ -822,18 +992,27 @@ public class LessonQuizScreen : AppScreen
     /// <summary>Vyska plochy na kresleni v testu.</summary>
     private int PadHeight()
     {
-        return Math.Min(190, Math.Max(130, Height / 6));
+        // Hlavicka plochy je 92-108 px, proto plocha nikdy neni nizsi nez 150 px.
+        return Math.Min(220, Math.Max(150, Height / 6));
     }
 
-    /// <summary>Misto na kresleni pod napovedou nebo vysvetlenim (jen u matematiky).</summary>
+    /// <summary>Misto na kresleni pod napovedou nebo vysvetlenim, nebo pres celou obrazovku.</summary>
     public Rectangle PadRect()
     {
+        if (_pad != null && _pad.Expanded)
+        {
+            // Zvetsena plocha zakryje otazku i odpovedi.
+            int margin = 24;
+            return new Rectangle(margin, ContentTop - 60, Width - margin * 2, Height - (ContentTop - 60) - margin);
+        }
         Rectangle card = QuestionCardRect();
         Rectangle last = AnswerRect(_questions[_index].Options.Length - 1);
         int panelBottom = last.Bottom + 22;
         if (_answered)
         {
-            panelBottom = _feedbackRect.Height > 0 ? _feedbackRect.Bottom + 16 : last.Bottom + 22;
+            // Panel vysvetleni se pocita nezavisle na kresleni, aby plocha nikdy neprekryla
+            // vysvetleni ani tlacitko pro pokracovani.
+            panelBottom = FeedbackPanelRect(_answers[_index] == _questions[_index].Correct).Bottom + 12;
         }
         else
         {
@@ -886,6 +1065,9 @@ public class LessonQuizScreen : AppScreen
     protected override bool IsHot(Point p)
     {
         if (base.IsHot(p)) return true;
+        if (_pad != null && _pad.Contains(PadRect(), p)) return true;
+        // Ve zvetsene plose nic jineho klikat nelze.
+        if (_pad != null && _pad.Expanded) return false;
         if (_finished)
         {
             return RetryRect().Contains(p);
@@ -894,23 +1076,21 @@ public class LessonQuizScreen : AppScreen
         {
             if (AnswerRect(i).Contains(p)) return true;
         }
-        if (_pad != null && _pad.Contains(PadRect(), p)) return true;
+        // Tlacitko "Dalsi otazka" je klikatelne.
+        if (_answered && FeedbackButtonRect().Contains(p)) return true;
         return false;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        for (int i = 0; i < _answerHover.Length; i++)
+        _mouse = e.Location;
+        // Pri prejeti mysi se odpovedi plynule rozsviti - casovac se znovu spusti.
+        if (_pad == null || !_pad.Expanded)
         {
-            float target = !_finished && i < _questions[_index].Options.Length && AnswerRect(i).Contains(e.Location) ? 1f : 0f;
-            if (_answerHover[i] != target)
-            {
-                _answerHover[i] = target;
-                Invalidate();
-            }
+            _timer.Start();
         }
-        if (_pad != null && !_finished)
+        if (_pad != null)
         {
             bool padRedraw = _pad.MouseMove(PadRect(), e.Location, e.Button == MouseButtons.Left);
             if (padRedraw)
@@ -923,9 +1103,17 @@ public class LessonQuizScreen : AppScreen
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (_pad == null || _finished || e.Button != MouseButtons.Left) return;
+        if (_pad == null || e.Button != MouseButtons.Left) return;
         if (_pad.MouseDown(PadRect(), e.Location))
         {
+            // Klik na sipku zvetseni otevre samostatne okno jen na kresleni.
+            if (_pad.TakeExpandRequest())
+            {
+                var window = new DrawWindow(_pad, _topic.Top, _topic.Bottom, this);
+                window.Show();
+                window.Activate();
+                return;
+            }
             Invalidate(PadRect());
         }
     }
@@ -953,7 +1141,9 @@ public class LessonQuizScreen : AppScreen
         if (e.Button != MouseButtons.Left) return;
         if (BackShown && BackRect.Contains(e.Location)) return;
         // Klik do plochy na kresleni neposouva test dal.
-        if (_pad != null && !_finished && _pad.Contains(PadRect(), e.Location)) return;
+        if (_pad != null && _pad.Contains(PadRect(), e.Location)) return;
+        // Ve zvetsene plose se test nikam neposouva.
+        if (_pad != null && _pad.Expanded) return;
 
         if (_finished)
         {
@@ -994,8 +1184,9 @@ public class LessonQuizScreen : AppScreen
                 }
             }
         }
-        else
+        else if (FeedbackButtonRect().Contains(e.Location))
         {
+            // Na dalsi otazku se jde jen tlacitkem, ne klikem kamkoliv.
             NextQuestion();
         }
     }
@@ -1058,7 +1249,12 @@ public class LessonQuizScreen : AppScreen
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
-        if (_finished)
+        if (_pad != null && _pad.Expanded)
+        {
+            // Zvetsena plocha zakryje otazku, odpovedi i vysledek - jen se kresli.
+            _pad.Paint(g, PadRect(), _topic.Top, _topic.Bottom);
+        }
+        else if (_finished)
         {
             if (!_confettiStarted && _confetti != null)
             {
@@ -1227,6 +1423,7 @@ public class LessonQuizScreen : AppScreen
         bool chosen = _answers[_index] == index;
         bool correct = q.Correct == index;
         bool reveal = _answered;
+        float h = reveal ? 0f : Ease.Out(_answerHover[index]);
 
         Color fill;
         Color border;
@@ -1243,25 +1440,21 @@ public class LessonQuizScreen : AppScreen
             border = AppColors.Wrong;
             text = AppColors.Wrong;
         }
-        else if (_answerHover[index] > 0.5f && !reveal)
-        {
-            fill = Color.FromArgb(252, 253, 255);
-            border = Color.FromArgb(168, 190, 240);
-            text = AppColors.Title;
-        }
         else
         {
-            fill = Color.White;
-            border = Color.FromArgb(224, 231, 245);
+            // Hover plynule micha bilou a jemnou modrou - zadny skok barev.
+            fill = Ease.Mix(Color.White, Color.FromArgb(247, 250, 255), h);
+            border = Ease.Mix(Color.FromArgb(224, 231, 245), Color.FromArgb(120, 150, 235), h);
             text = AppColors.Title;
         }
 
-        PaintCard(g, rect, 16f, fill, border, 16);
+        PaintCard(g, rect, 16f, fill, border, 16 + (int)(h * 8f));
 
-        // Pri hoveru se objevi jemny barevny prouzek vlevo.
-        if (_answerHover[index] > 0.5f && !reveal)
+        // Pri hoveru se objevi barevny prouzek vlevo - plynule, se sirkou podle hoveru.
+        if (h > 0.02f)
         {
-            var stripe = new Rectangle(rect.X + 1, rect.Y + 10, 4, rect.Height - 20);
+            int stripeWidth = Math.Max(1, (int)(4f * h));
+            var stripe = new Rectangle(rect.X + 1, rect.Y + 10, stripeWidth, rect.Height - 20);
             using (var path = StartForm.RoundedRect(stripe, 2f))
             using (var brush = new SolidBrush(_topic.Top))
             {
@@ -1303,24 +1496,7 @@ public class LessonQuizScreen : AppScreen
     {
         QuizQuestion q = _questions[_index];
         bool ok = _answers[_index] == q.Correct;
-        Rectangle card = QuestionCardRect();
-        Rectangle lastAnswer = AnswerRect(q.Options.Length - 1);
-        int top = lastAnswer.Bottom + 22;
-        int width = card.Width;
-
-        float slide = (1f - _feedbackIntro) * 10f;
-        float bodySize = 14f;
-        int panelHeight;
-        using (var bodyFont = new Font("Segoe UI", bodySize, FontStyle.Regular, GraphicsUnit.Pixel))
-        {
-            int textWidth = width - 80;
-            string wrapped = TileGridScreen.WrapText(g, q.Explain, bodyFont, textWidth);
-            float lineHeight = bodyFont.GetHeight(g);
-            int lines = wrapped.Split('\n').Length;
-            panelHeight = 52 + (int)(lineHeight * lines) + (int)lineHeight + 62;
-        }
-        panelHeight = Math.Max(100, Math.Min(panelHeight, Math.Max(100, Height - 70 - top)));
-        var rect = new Rectangle(card.X, top + (int)slide, width, panelHeight);
+        Rectangle rect = FeedbackPanelRect(ok);
         _feedbackRect = rect;
 
         PaintCard(g, rect, 18f, ok ? AppColors.CorrectSoft : AppColors.WrongSoft,
@@ -1338,16 +1514,45 @@ public class LessonQuizScreen : AppScreen
         using (var bodyFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var bodyBrush = new SolidBrush(AppColors.Body))
         {
-            string title = ok ? "Spr\u00E1vn\u011B!" : "To nen\u00ED spr\u00E1vn\u011B.";
+            string title = ok
+                ? "Spr\u00E1vn\u011B! \u2605"
+                : "Je\u0161t\u011B ne. Nic se ned\u011Bje \u2013 tady je d\u016Fvod:";
             g.DrawString(title, headFont, headBrush, new PointF(x, rect.Y + 18f));
+
+            // Kdyz je odpoved spatne, rekni, co bylo vybrano a co je spravne.
+            int bodyTop = 48;
+            if (!ok)
+            {
+                int chosen = _answers[_index];
+                if (chosen >= 0 && chosen < q.Options.Length)
+                {
+                    using (var chosenFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (var chosenBrush = new SolidBrush(AppColors.Wrong))
+                    {
+                        string chosenText = "Tv\u00E1 odpov\u011B\u010F: " + q.Options[chosen];
+                        g.DrawString(chosenText, chosenFont, chosenBrush,
+                            new RectangleF(x, rect.Y + bodyTop, textWidthFinal, 22f));
+                    }
+                    bodyTop += 24;
+                }
+            }
+
+            // Kratke "Proc:" uvozi vysvetleni, aby bylo jasne, ze jde o duvod, ne jen odpoved.
+            using (var whyFont = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var whyBrush = new SolidBrush(AppColors.Body))
+            {
+                g.DrawString("Pro\u010D:", whyFont, whyBrush, new PointF(x, rect.Y + bodyTop));
+            }
+            bodyTop += 22;
+
             string text = TileGridScreen.WrapText(g, q.Explain, bodyFont, textWidthFinal);
             float lineHeight = bodyFont.GetHeight(g);
             int lines = text.Split('\n').Length;
             g.DrawString(text, bodyFont, bodyBrush,
-                new RectangleF(x, rect.Y + 48f, textWidthFinal, lineHeight * lines + 4f));
+                new RectangleF(x, rect.Y + bodyTop, textWidthFinal, lineHeight * lines + 4f));
 
-            float correctY = rect.Y + 48f + lineHeight * lines + 20f;
-            string correct = "Spr\u00E1vn\u00E1 odpov\u011B\u010F: " + q.Options[q.Correct];
+            float correctY = rect.Y + bodyTop + lineHeight * lines + 14f;
+            string correct = "Spr\u00E1vn\u011B: " + q.Options[q.Correct];
             using (var correctFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var correctBrush = new SolidBrush(AppColors.Correct))
             {
@@ -1356,16 +1561,51 @@ public class LessonQuizScreen : AppScreen
             }
         }
 
-        // Zvyraznena vyzva ke kliknuti, zarovnana se zbytkem textu.
-        using (var hintFont = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var hintBrush = new SolidBrush(ok ? AppColors.Correct : AppColors.Wrong))
-        using (var format = new StringFormat())
+        // Tlacitko pro pokracovani - misto "klikni kamkoliv" je to jasne tlacitko.
+        Rectangle next = FeedbackButtonRect();
+        string buttonText = _index >= _questions.Length - 1 ? "Zobrazit v\u00FDsledek" : "Dal\u0161\u00ED ot\u00E1zka  \u203A";
+        float buttonHover = _feedbackButtonHover;
+        PaintActionButton(g, next, buttonText, true, buttonHover);
+    }
+
+    /// <summary>Tlacitko "Dalsi otazka" (nebo "Zobrazit vysledek") pod vysvetlenim.</summary>
+    public Rectangle FeedbackButtonRect()
+    {
+        Rectangle panel = FeedbackPanelRect(_answers[_index] == _questions[_index].Correct);
+        if (panel.Height <= 0) return Rectangle.Empty;
+        int width = Math.Min(260, panel.Width - 48);
+        int height = 46;
+        // Tlacitko drzi slusny odstup od kraju panelu, aby jeho stin nevytekl ven.
+        return new Rectangle(panel.Right - width - 28, panel.Bottom - height - 24, width, height);
+    }
+
+    /// <summary>
+    /// Obdelnik panelu s vysvetlenim. Pocita se nezavisle na kresleni, aby tlacitko
+    /// slo kliknout i tehdy, kdyz obrazovka jeste nebyla vykreslena.
+    /// </summary>
+    public Rectangle FeedbackPanelRect(bool ok)
+    {
+        QuizQuestion q = _questions[_index];
+        Rectangle card = QuestionCardRect();
+        Rectangle lastAnswer = AnswerRect(q.Options.Length - 1);
+        int top = lastAnswer.Bottom + 22;
+        int width = card.Width;
+
+        float slide = (1f - _feedbackIntro) * 10f;
+        int panelHeight;
+        using (var g = CreateGraphics())
+        using (var bodyFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
         {
-            format.Alignment = StringAlignment.Near;
-            format.LineAlignment = StringAlignment.Center;
-            g.DrawString("Klikni kamkoliv pro dal\u0161\u00ED ot\u00E1zku  \u203A", hintFont, hintBrush,
-                new RectangleF(x, rect.Bottom - 40f, rect.Width - (x - rect.X) - 24, 24f), format);
+            int textWidth = width - 80;
+            string wrapped = TileGridScreen.WrapText(g, q.Explain, bodyFont, textWidth);
+            float lineHeight = bodyFont.GetHeight(g);
+            int lines = wrapped.Split('\n').Length;
+            // Panel pocita s radkem navic (volba u spatne odpovedi), s "Proc:" a mistem pro tlacitko.
+            int extraLine = (ok ? 0 : 24) + 22;
+            panelHeight = 52 + extraLine + (int)(lineHeight * lines) + (int)lineHeight + 90;
         }
+        panelHeight = Math.Max(100, Math.Min(panelHeight, Math.Max(100, Height - 70 - top)));
+        return new Rectangle(card.X, top + (int)slide, width, panelHeight);
     }
 
     // ---- vysledek ------------------------------------------------------
@@ -1534,6 +1774,7 @@ public class LessonQuizScreen : AppScreen
 
     private void PaintRetry(Graphics g)
     {
-        PaintActionButton(g, RetryRect(), "Zp\u011Bt na u\u010Divo", false);
+        float hover = _finished && RetryRect().Contains(_mouse) ? 1f : 0f;
+        PaintActionButton(g, RetryRect(), "Zp\u011Bt na u\u010Divo", false, hover);
     }
 }
