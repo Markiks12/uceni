@@ -42,10 +42,20 @@ v hlavním okně, takže se při přepnutí nic neztratí.
 U každé nové otázky je plocha automaticky prázdná. Klik do plochy neposouvá test dál,
 takže se dá kreslit i po odpovědi.
 
-**Soli se učí celý postup krok za krokem.** U okruhu „Názvosloví solí“ tlačítko **„Učit se“**
-otevře učení, které ukazuje **celý postup**: kroky se postupně odhalují, mezi nimi jsou barevné
-šipky, jak na sebe navazují, a na konci je výsledek. Dá se přepínat mezi dvěma směry:
-**z vzorce na název** a **z názvu na vzorec**. Každý krok má příklad s vysvětlením.
+**Každý okruh se učí celý postup krok za krokem.** U **všech** okruhů (čeština, chemie
+i matematika) tlačítko **„Učit se“** otevře stejné učení, které ukazuje **celý postup**:
+kroky se postupně odhalují, mezi nimi jsou barevné **šipky**, jak na sebe navazují, a na konci
+je výsledek. Každý krok má vysvětlení, takže je vidět, jak se k výsledku dojde – ne jen hotová
+odpověď.
+
+- **„Další krok“** odhalí další krok, **„Ukázat vše“** dokryje zbytek najednou.
+- **„Další příklad“** přejde na jiný příklad; na posledním příkladu je místo něj **„Vyzkoušet“**.
+- U okruhu **„Názvosloví solí“** se navíc dá přepínat mezi dvěma směry:
+  **z vzorce na název** a **z názvu na vzorec**.
+
+Příklady jsou u každého okruhu jiné – u rovnic se počítá krok za krokem, u procent a geometrie
+se postupuje přes vzorec, u češtiny přes určení slovního druhu, vzoru nebo větného členu,
+u chemie přes určení prvku, aniontu nebo oxidu.
 
 ## Obrazovky
 
@@ -134,8 +144,10 @@ Věci, které nejdou poznat pouhým pohledem, se dají ověřit skripty v
   sdílení kresby s hlavním oknem, že se samo nezavírá, a ruční zavření)
 - `countclick.ps1` – kliknutí na 5 / 10 / 15 opravdu nastaví počet otázek
 - `smoothtest.ps1` – ověří, že se hover efekty mění plynule (ne skokově)
-- `studytest.ps1` – ověří učení krok za krokem (otevření z učební stránky, další/předchozí bod,
-  spuštění testu na konci, plocha na kreslení u matematiky)
+- `studytest.ps1` – ověří učení krok za krokem u **všech** okruhů (otevření z učební stránky,
+  postupné odhalování kroků, „Ukázat vše“, další příklad, spuštění testu na konci, Zpět)
+- `steptest.ps1` – ověří obsah učení: každý okruh má vlastní příklady, každý příklad má aspoň
+  dva kroky s titulkem a vysvětlením, soli mají dva směry
 
 ## Proč ne .exe?
 
@@ -153,7 +165,13 @@ nepodepsaných nově vytvořených `.exe` / `.dll`. Proto se okno skládá pří
 - `UceniApp\MathLessons.cs` — obsah matematiky (pravidla a otázky)
 - `UceniApp\DrawingPad.cs` — místo na kreslení pro všechny předměty (barvy, tloušťka, tvary, guma, undo)
 - `UceniApp\DrawWindow.cs` — samostatné velké okno jen na kreslení (zavírá se ručně)
-- `UceniApp\StudyScreen.cs` — učení krok za krokem (jeden bod pravidla na velké kartě)
+- `UceniApp\StepStudyScreen.cs` — učení krok za krokem se šipkami pro všechny okruhy (i soli)
+- `UceniApp\StepStudy.cs` — datový model příkladů a kroků (`StepExample`, `StepBank`)
+- `UceniApp\StepContent.cs` — registr příkladů, záložní postup z pravidel okruhu
+- `UceniApp\CzechStepContent.cs` — postupné příklady pro české okruhy
+- `UceniApp\ChemistryStepContent.cs` — postupné příklady pro chemické okruhy
+- `UceniApp\MathStepContent.cs` — postupné příklady pro matematické okruhy
+- `UceniApp\SaltStepContent.cs` — postupné příklady pro soli (dva směry)
 - `UceniApp\Rewards.cs` — body, řady, hvězdičky a konfety
 - `UceniApp\DevTools.cs` — pomocné metody jen pro vývoj (uložení obrazovky do PNG)
 - `run.ps1` — spojí `.cs` soubory, otevře okno maximalizované, přidá klávesy Esc/F11

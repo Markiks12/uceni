@@ -557,15 +557,8 @@ public class LessonInfoScreen : AppScreen
 
         if (StudyButtonRect(Width).Contains(e.Location) && Host != null)
         {
-            // Soli maji vlastni uceni krok za krokem (vzorec <-> nazev se sipkami).
-            if (LessonCatalog.IsSaltTopic(_topic))
-            {
-                Host.Push(new SaltStudyScreen(_topic));
-            }
-            else
-            {
-                Host.Push(new LessonStudyScreen(_topic));
-            }
+            // Ucit se je pro kazdy okruh stejne: krok za krokem se sipkami.
+            Host.Push(new StepStudyScreen(_topic));
             return;
         }
 

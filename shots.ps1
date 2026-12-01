@@ -1,4 +1,4 @@
-# Snímky obrazovek: uvodni obrazovka, cestina, chemie, ucebni stranka, test,
+# Snimky obrazovek: uvodni obrazovka, cestina, chemie, ucebni stranka, test,
 # vysvetleni a vysledek. Vse se vykresluje do PNG bez spusteni okna.
 param([string]$Out)
 
@@ -19,7 +19,7 @@ $usings = @(
     "using System.Data;"
 )
 $fileLines = @()
-foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StudyScreen.cs", "SaltStudy.cs", "SaltStudyScreen.cs", "Rewards.cs", "DevTools.cs")) {
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StepStudy.cs", "StepStudyScreen.cs", "StepContent.cs", "CzechStepContent.cs", "ChemistryStepContent.cs", "MathStepContent.cs", "SaltStudy.cs", "SaltStepContent.cs", "Rewards.cs", "DevTools.cs")) {
     $fileLines += [System.IO.File]::ReadAllLines((Join-Path $app $name)) | Where-Object { $_ -notmatch '^\s*using .*;$' }
 }
 $source = ($usings + $fileLines) -join "`r`n"
@@ -57,6 +57,14 @@ function Save-Screen($control, $file) {
     $bmp.Dispose()
     $g.Dispose()
     Write-Host ("  ulozeno " + (Split-Path $file -Leaf))
+}
+
+function Click-Point($screen, $x, $y) {
+    if ($null -eq $screen) { Write-Host "  (obrazovka uz je jina - kliknuti preskoceno)"; return }
+    if ($screen.IsDisposed) { Write-Host "  (obrazovka uz je zavrena - kliknuti preskoceno)"; return }
+    $type = $screen.GetType()
+    try { $type.GetMethod("OnMouseDown", $flags).Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $x, $y, 0))) | Out-Null } catch { Write-Host ("  CHYBA OnMouseDown: " + $_.Exception.InnerException.Message) }
+    try { $type.GetMethod("OnMouseUp", $flags).Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $x, $y, 0))) | Out-Null } catch { Write-Host ("  CHYBA OnMouseUp: " + $_.Exception.InnerException.Message) }
 }
 
 function Click-Screen($screen, $rect) {
@@ -109,15 +117,17 @@ if ($padField -ne $null) {
     $big.Dispose()
 }
 
-# Ucit se - krok za krokem.
+# Ucit se - krok za krokem se sipkami.
 Click-Screen $info ([DevTools]::Call($info, "StudyButtonRect", $info.Width))
 $study = $form.Controls[0]
-Write-Host ("  uceni: " + $study.GetType().Name + ", bodu = " + $study.StepCount)
-# Prejdi na druhy bod, aby bylo videt, ze to krokuje.
+Write-Host ("  uceni: " + $study.GetType().Name + ", kroku = " + $study.StepCount)
+# Odhal dva kroky, aby byly videt sipky a postupne odhalovani.
+Click-Screen $study ([DevTools]::Run($study, "NextRect"))
 Click-Screen $study ([DevTools]::Run($study, "NextRect"))
 Save-Screen $study (Join-Path $Out "03b-uceni-bod.png")
 # Zpet na ucebni stranku.
-Click-Screen $study ([AppScreen]::BackRect)
+$backRect = [AppScreen]::BackRect
+Click-Point $study ($backRect.X + 20) ($backRect.Y + 20)
 $info = $form.Controls[0]
 
 Click-Screen $info ([DevTools]::Call($info, "StartButtonRect", $info.Width))
@@ -172,11 +182,12 @@ Save-Screen $chemInfo (Join-Path $Out "08-chemie-soli-info.png")
 Click-Screen $chemInfo ([DevTools]::Call($chemInfo, "StudyButtonRect", $chemInfo.Width))
 $saltStudy = $form.Controls[0]
 Write-Host ("  uceni soli: " + $saltStudy.GetType().Name)
-if ($saltStudy.GetType().Name -eq "SaltStudyScreen") {
+if ($saltStudy.GetType().Name -eq "StepStudyScreen") {
     Click-Screen $saltStudy ([DevTools]::Run($saltStudy, "NextRect"))
     Click-Screen $saltStudy ([DevTools]::Run($saltStudy, "NextRect"))
     Save-Screen $saltStudy (Join-Path $Out "08b-soli-uceni.png")
-    Click-Screen $saltStudy ([AppScreen]::BackRect)
+    $backRect2 = [AppScreen]::BackRect
+    Click-Point $saltStudy ($backRect2.X + 20) ($backRect2.Y + 20)
     $chemInfo = $form.Controls[0]
 }
 
@@ -239,6 +250,15 @@ $infoPad = [DevTools]::Run($mathInfo, "PadRect")
 Draw-Line $mathInfo ([System.Drawing.Point]::new($infoPad.X + 50, $infoPad.Y + 110)) ([System.Drawing.Point]::new($infoPad.X + $infoPad.Width - 60, $infoPad.Y + 110))
 Draw-Line $mathInfo ([System.Drawing.Point]::new($infoPad.X + 80, $infoPad.Y + 170)) ([System.Drawing.Point]::new($infoPad.X + $infoPad.Width - 90, $infoPad.Y + 230))
 Save-Screen $mathInfo (Join-Path $Out "11-matika-rovnice-info.png")
+Click-Screen $mathInfo ([DevTools]::Call($mathInfo, "StudyButtonRect", $mathInfo.Width))
+$mathStudy = $form.Controls[0]
+Write-Host ("  matika uceni: " + $mathStudy.GetType().Name + ", kroku = " + $mathStudy.StepCount)
+Click-Screen $mathStudy ([DevTools]::Run($mathStudy, "NextRect"))
+Click-Screen $mathStudy ([DevTools]::Run($mathStudy, "NextRect"))
+Save-Screen $mathStudy (Join-Path $Out "11b-matika-uceni.png")
+$backRect3 = [AppScreen]::BackRect
+Click-Point $mathStudy ($backRect3.X + 20) ($backRect3.Y + 20)
+$mathInfo = $form.Controls[0]
 Click-Screen $mathInfo ([DevTools]::Call($mathInfo, "StartButtonRect", $mathInfo.Width))
 $mathQuiz = $form.Controls[0]
 $mathQuiz.StopAnimations()

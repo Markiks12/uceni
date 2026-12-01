@@ -26,7 +26,7 @@ $usings = @(
     "using System.Data;"
 )
 $fileLines = @()
-foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StudyScreen.cs", "SaltStudy.cs", "SaltStudyScreen.cs", "Rewards.cs", "DevTools.cs")) {
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StepStudy.cs", "StepStudyScreen.cs", "StepContent.cs", "CzechStepContent.cs", "ChemistryStepContent.cs", "MathStepContent.cs", "SaltStudy.cs", "SaltStepContent.cs", "Rewards.cs", "DevTools.cs")) {
     $path = Join-Path $PSScriptRoot (Join-Path "UceniApp" $name)
     $fileLines += [System.IO.File]::ReadAllLines($path) | Where-Object { $_ -notmatch '^\s*using .*;$' }
 }
@@ -82,7 +82,7 @@ if ($Screenshots) {
     "pravopis info: " + $info.GetType().Name
 
     # 4) Vyzkouset -> test, prvni otazka.
-    Click-Screen $info ([DevTools]::Run($info, "StartButtonRect"))
+    Click-Screen $info ([DevTools]::Call($info, "StartButtonRect", $info.Width))
     $quiz = $form.Controls[0]
     Save-Screen $quiz (Join-Path $dir "04-test-otazka.png")
     "test: " + $quiz.GetType().Name + ", pocet otazek = " + $quiz.Questions.Length
@@ -101,7 +101,7 @@ if ($Screenshots) {
         if (-not $quiz.IsAnswered) {
             Click-Screen $quiz ([DevTools]::Call($quiz, "AnswerRect", $qq.Correct))
         }
-        Click-Screen $quiz ([DevTools]::Run($quiz, "QuestionCardRect"))
+        Click-Screen $quiz ([DevTools]::Run($quiz, "FeedbackButtonRect"))
     }
     Save-Screen $quiz (Join-Path $dir "06-test-vysledek.png")
     "vysledek: " + $quiz.CorrectCount() + "/" + $quiz.Questions.Length

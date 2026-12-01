@@ -5,20 +5,20 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 
 /// <summary>
-/// Uceni soli krok za krokem. Ukaze vzorec (nebo nazev) a pod nim postupne
+/// Uceni krok za krokem pro vsechny okruhy. Ukaze zadani a pod nim postupne
 /// odhalovane kroky, jak se ke spravnemu vysledku dojde. Mezi kroky se kresli
-/// barevne sipky, aby bylo videt, co na co navazuje. Tlacitkem se da prepnout
-/// mezi "z vzorce na nazev" a "z nazvu na vzorec".
+/// barevne sipky, aby bylo videt, co na co navazuje. Tlacitkem se da prepinat
+/// mezi dvema smery (napr. u soli z vzorce na nazev a zpet). Kdyz okruh druhy
+/// smer nema, prepinac se neukazuje.
 /// </summary>
-public class SaltStudyScreen : AppScreen
+public class StepStudyScreen : AppScreen
 {
     private readonly LessonTopic _topic;
     private readonly DrawingPad _pad;
     private readonly Timer _timer;
-    private readonly SaltExample[] _fromFormula;
-    private readonly SaltExample[] _fromName;
-    private SaltExample[] _examples;
-    private int _direction;      // 0 = z vzorce na nazev, 1 = z nazvu na vzorec
+    private readonly StepBank _bank;
+    private StepExample[] _examples;
+    private int _direction;      // 0 = prvni smer, 1 = druhy smer
     private int _example;
     private int _revealed;       // kolik kroku je videt (0 = jeste nic)
     private float _revealAnim;   // plynule odhalovani posledniho kroku (0..1)
@@ -27,13 +27,17 @@ public class SaltStudyScreen : AppScreen
     private bool _nextHover;
     private bool _dirHover;
 
-    public SaltStudyScreen(LessonTopic topic)
+    public StepStudyScreen(LessonTopic topic)
+        : this(topic, StepContent.For(topic))
+    {
+    }
+
+    public StepStudyScreen(LessonTopic topic, StepBank bank)
     {
         _topic = topic;
-        _pad = new DrawingPad();
-        _fromFormula = SaltExamples.FromFormula();
-        _fromName = SaltExamples.FromName();
-        _examples = _fromFormula;
+        _bank = bank;
+        _examples = bank.First;
+        _pad = topic.HasPad ? new DrawingPad() : null;
         _timer = new Timer();
         _timer.Interval = 16;
         _timer.Tick += delegate { AnimTick(); };
@@ -44,7 +48,7 @@ public class SaltStudyScreen : AppScreen
         get { return _topic; }
     }
 
-    /// <summary>0 = z vzorce na nazev, 1 = z nazvu na vzorec.</summary>
+    /// <summary>0 = prvni smer, 1 = druhy smer.</summary>
     public int Direction
     {
         get { return _direction; }
@@ -66,18 +70,29 @@ public class SaltStudyScreen : AppScreen
         get { return _examples[_example].StepTitles.Length; }
     }
 
+    public int ExampleCount
+    {
+        get { return _examples.Length; }
+    }
+
+    public bool HasDirections
+    {
+        get { return _bank.HasDirections; }
+    }
+
     protected override string HeaderTitle
     {
-        get { return "Soli - krok za krokem"; }
+        get { return _topic.Title + " \u2013 krok za krokem"; }
     }
 
     protected override string HeaderSubtitle
     {
         get
         {
-            return _direction == 0
-                ? "Z vzorce na n\u00E1zev - p\u0159\u00EDklad " + (_example + 1) + " z " + _examples.Length
-                : "Z n\u00E1zvu na vzorec - p\u0159\u00EDklad " + (_example + 1) + " z " + _examples.Length;
+            string direction = _bank.HasDirections
+                ? (_direction == 0 ? _bank.FirstLabel : _bank.SecondLabel) + " - "
+                : "";
+            return direction + "p\u0159\u00EDklad " + (_example + 1) + " z " + _examples.Length;
         }
     }
 
@@ -136,19 +151,68 @@ public class SaltStudyScreen : AppScreen
         return Math.Min(Width - 96, 960);
     }
 
-    /// <summary>Velka karta s prikladem a kroky.</summary>
+    /// <summary>Velka karta s prikladem a kroky. Je vysoka jen tak, aby se do ni
+    /// vesly zadani, kroky a vysledek, a ve zbytku prostoru je vycentrovana.</summary>
     public Rectangle StepCardRect()
     {
         int w = ContentWidth();
         int left = (Width - w) / 2;
         int top = ContentTop + 10;
+        if (_bank.HasDirections)
+        {
+            // Misto pro prepinac smeru pod hlavickou.
+            top += 40;
+        }
         int bottom = ButtonsTop() - 24;
         int cardWidth = w;
         if (_pad != null)
         {
             cardWidth = w - PadWidth() - 24;
         }
-        return new Rectangle(left, top, cardWidth, Math.Max(220, bottom - top));
+        int available = bottom - top;
+        int needed = CardHeightForContent(cardWidth);
+        int height = Math.Max(240, Math.Min(available, needed));
+        // Karta se ve zbytku prostoru svisle vycentruje, aby nebyla nalepena nahore.
+        int extra = Math.Max(0, available - height);
+        int cardTop = top + extra / 3;
+        return new Rectangle(left, cardTop, cardWidth, height);
+    }
+
+    /// <summary>Kolik vysoky musi karta byt pro nejdelsi priklad v smeru
+    /// (zadani 2 radky + vsechny kroky + vysledek).</summary>
+    private int CardHeightForContent(int cardWidth)
+    {
+        int width = cardWidth - 64;
+        using (var g = CreateGraphics())
+        using (var taskFont = new Font("Segoe UI Semibold", 34f, FontStyle.Bold, GraphicsUnit.Pixel))
+        {
+            float taskLine = taskFont.GetHeight(g);
+            int maxTaskLines = 1;
+            if (_examples != null && _examples.Length > 0)
+            {
+                for (int i = 0; i < _examples.Length; i++)
+                {
+                    string wrapped = TileGridScreen.WrapTextSafe(g, _examples[i].Task, taskFont, width);
+                    int lines = wrapped.Split('\n').Length;
+                    if (lines > maxTaskLines) maxTaskLines = lines;
+                }
+            }
+            int top = 34 + 24;
+            int cursor = top + (int)(taskLine * maxTaskLines) + 18;
+            // Vyssi krok + vysledek + spodni okraj. Pro jistotu se vezme nejdelsi
+            // priklad v smeru, aby karta pri dalsim prikladu neskakala.
+            int tallest = 0;
+            if (_examples != null)
+            {
+                for (int i = 0; i < _examples.Length; i++)
+                {
+                    int h = StepsHeight(g, _examples[i], width, _examples[i].StepTexts.Length);
+                    if (h > tallest) tallest = h;
+                }
+            }
+            int content = cursor + tallest + 70 + 40;
+            return content + 24;
+        }
     }
 
     private int PadWidth()
@@ -165,7 +229,9 @@ public class SaltStudyScreen : AppScreen
         }
         Rectangle card = StepCardRect();
         int bottom = ButtonsTop() - 24;
-        return new Rectangle(card.Right + 24, card.Y, PadWidth(), Math.Max(200, bottom - card.Y));
+        // Plocha je tak vysoka jako karta, ale nejmene 200 px (aby se na ni dalo kreslit).
+        int height = Math.Max(200, Math.Min(bottom - card.Y, card.Height));
+        return new Rectangle(card.Right + 24, card.Y, PadWidth(), height);
     }
 
     private bool PadExpanded
@@ -178,7 +244,7 @@ public class SaltStudyScreen : AppScreen
         return Height - 96;
     }
 
-    /// <summary>Prepinac smeru (nahore pod kartou hlavicky).</summary>
+    /// <summary>Prepinac smeru (nahore pod hlavickou).</summary>
     public Rectangle DirectionRect()
     {
         Rectangle card = StepCardRect();
@@ -246,13 +312,14 @@ public class SaltStudyScreen : AppScreen
             }
             return;
         }
-        bool nextHover = NextRect().Contains(e.Location);
+        bool nextHover = NextRect().Contains(e.Location) || ExampleRect().Contains(e.Location);
         if (nextHover != _nextHover)
         {
             _nextHover = nextHover;
             _timer.Start();
         }
-        bool dirHover = DirectionRect().Contains(e.Location) || DirectionRect2().Contains(e.Location);
+        bool dirHover = _bank.HasDirections &&
+            (DirectionRect().Contains(e.Location) || DirectionRect2().Contains(e.Location));
         if (dirHover != _dirHover)
         {
             _dirHover = dirHover;
@@ -274,7 +341,7 @@ public class SaltStudyScreen : AppScreen
         if (PadExpanded) return false;
         if (NextRect().Contains(p)) return true;
         if (ExampleRect().Contains(p)) return true;
-        if (DirectionRect().Contains(p) || DirectionRect2().Contains(p)) return true;
+        if (_bank.HasDirections && (DirectionRect().Contains(p) || DirectionRect2().Contains(p))) return true;
         return false;
     }
 
@@ -300,15 +367,18 @@ public class SaltStudyScreen : AppScreen
         if (PadExpanded) return;
 
         // Prepnuti smeru.
-        if (DirectionRect().Contains(e.Location))
+        if (_bank.HasDirections)
         {
-            SetDirection(0);
-            return;
-        }
-        if (DirectionRect2().Contains(e.Location))
-        {
-            SetDirection(1);
-            return;
+            if (DirectionRect().Contains(e.Location))
+            {
+                SetDirection(0);
+                return;
+            }
+            if (DirectionRect2().Contains(e.Location))
+            {
+                SetDirection(1);
+                return;
+            }
         }
 
         // Dalsi krok.
@@ -356,7 +426,7 @@ public class SaltStudyScreen : AppScreen
     {
         if (_direction == direction) return;
         _direction = direction;
-        _examples = direction == 0 ? _fromFormula : _fromName;
+        _examples = direction == 0 ? _bank.First : _bank.Second;
         _example = 0;
         _revealed = 0;
         _revealAnim = 1f;
@@ -379,7 +449,10 @@ public class SaltStudyScreen : AppScreen
             return;
         }
 
-        PaintDirectionSwitch(g);
+        if (_bank.HasDirections)
+        {
+            PaintDirectionSwitch(g);
+        }
         PaintStepCard(g);
         PaintButtons(g);
         if (_pad != null)
@@ -390,8 +463,8 @@ public class SaltStudyScreen : AppScreen
 
     private void PaintDirectionSwitch(Graphics g)
     {
-        PaintChip(g, DirectionRect(), "Z vzorce na n\u00E1zev", _direction == 0, Ease.Out(_dirGlow));
-        PaintChip(g, DirectionRect2(), "Z n\u00E1zvu na vzorec", _direction == 1, Ease.Out(_dirGlow));
+        PaintChip(g, DirectionRect(), _bank.FirstLabel, _direction == 0, Ease.Out(_dirGlow));
+        PaintChip(g, DirectionRect2(), _bank.SecondLabel, _direction == 1, Ease.Out(_dirGlow));
     }
 
     private void PaintChip(Graphics g, Rectangle rect, string text, bool chosen, float hover)
@@ -431,11 +504,11 @@ public class SaltStudyScreen : AppScreen
         Rectangle card = StepCardRect();
         PaintCard(g, card, 24f, AppColors.Card, AppColors.CardBorder, 26);
 
-        SaltExample ex = _examples[_example];
+        StepExample ex = _examples[_example];
         int x = card.X + 32;
         int width = card.Width - 64;
 
-        // Barevny pruh nahore, pod nim popisek zadani a pod nim samotny vzorec.
+        // Barevny pruh nahore, pod nim popisek zadani a pod nim samotne zadani.
         // Pruh musi byt NAD popiskem, jinak by prochazel skrze text.
         var stripe = new Rectangle(card.X + 32, card.Y + 18, 60, 6);
         using (var brush = new LinearGradientBrush(stripe, _topic.Top, _topic.Bottom, LinearGradientMode.Horizontal))
@@ -448,9 +521,8 @@ public class SaltStudyScreen : AppScreen
         using (var labelFont = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel))
         using (var labelBrush = new SolidBrush(_topic.Bottom))
         {
-            string label = _direction == 0 ? "Zad\u00E1n\u00ED: vzorec" : "Zad\u00E1n\u00ED: n\u00E1zev";
             float labelHeight = labelFont.GetHeight(g);
-            g.DrawString(label, labelFont, labelBrush,
+            g.DrawString(ex.TaskLabel, labelFont, labelBrush,
                 new RectangleF(x, card.Y + 34, width, labelHeight + 4f));
         }
 
@@ -466,24 +538,39 @@ public class SaltStudyScreen : AppScreen
             cursor = taskTop + (int)(lineHeight * lines) + 18;
         }
 
-        // Postupne odhalovane kroky, s sipkami mezi nimi.
-        Rectangle inner = new Rectangle(x, cursor, width, card.Bottom - cursor - 70);
+        // Postupne odhalovane kroky s sipkami mezi nimi. Mezery mezi kroky jsou
+        // vzdy stejne velke a jen mirne rostou u kratkych seznamu, aby karta
+        // nebyla prazdna a kroky pritom nedelila velka hluche mista.
+        int areaTop = cursor;
+        int areaBottom = card.Bottom - 70;
+        int areaHeight = areaBottom - areaTop;
+        int visibleCount = _revealed < StepCount ? _revealed + 1 : _revealed;
+        int blockHeight = StepsHeight(g, ex, width, visibleCount);
+        int extra = Math.Max(0, areaHeight - blockHeight);
+        int drawnCount = Math.Min(visibleCount, StepCount);
+        int gaps = Math.Max(1, drawnCount - 1);
+        // Mezera mezi kroky - zvetsi se jen mirne (max 46 px), vic uz pusobi rozpadle.
+        int gapStep = Math.Min(46, extra / gaps);
+        // Blok kroku se v karte vycentruje, aby nad vysledkem nezbyla velka dira.
+        int blockNow = blockHeight - Math.Max(0, visibleCount - 1) * 32 + Math.Max(0, drawnCount - 1) * gapStep;
+        int startTop = areaTop + Math.Max(0, (areaHeight - blockNow) / 2);
+        Rectangle inner = new Rectangle(x, areaTop, width, Math.Max(10, areaHeight));
         g.SetClip(inner);
-        int stepTop = cursor;
-        for (int i = 0; i < _revealed; i++)
+        int stepTop = startTop;
+        // Odhalene kroky i nahled se kresli dohromady, aby byl blok celistvy.
+        for (int i = 0; i < drawnCount; i++)
         {
-            stepTop = PaintStep(g, x, stepTop, width, i + 1, ex.StepTitles[i], ex.StepTexts[i], null);
-            if (i < _revealed - 1)
+            float alpha = i < _revealed ? 1f : 0.42f;
+            if (i > 0)
             {
-                stepTop = PaintArrow(g, x + 20, stepTop);
+                stepTop += gapStep;
             }
-        }
-        // Posledni krok jeste neni zcela videt - kresli se v pruhlednosti.
-        if (_revealed < StepCount)
-        {
-            int nextIndex = _revealed;
-            PaintStep(g, x, stepTop, width, nextIndex + 1,
-                ex.StepTitles[nextIndex], ex.StepTexts[nextIndex], null, 0.42f);
+            stepTop = PaintStep(g, x, stepTop, width, i + 1, ex.StepTitles[i], ex.StepTexts[i], alpha);
+            if (i < drawnCount - 1)
+            {
+                // Sipka se kresli tak, aby mezi kroky zustala stejna mezera.
+                stepTop = PaintArrow(g, x + 20, stepTop, gapStep);
+            }
         }
         g.ResetClip();
 
@@ -501,9 +588,30 @@ public class SaltStudyScreen : AppScreen
         }
     }
 
+    /// <summary>Kolik mista zaberou viditelne kroky vcetne sipek (bez zadani).</summary>
+    private int StepsHeight(Graphics g, StepExample ex, int width, int count)
+    {
+        int textWidth = width - 30 - 14;
+        int total = 0;
+        int last = Math.Min(count, ex.StepTexts.Length);
+        using (var bodyFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+        {
+            float lineHeight = bodyFont.GetHeight(g);
+            for (int i = 0; i < last; i++)
+            {
+                string wrapped = TileGridScreen.WrapTextSafe(g, ex.StepTexts[i], bodyFont, textWidth);
+                int lines = wrapped.Split('\n').Length;
+                total += 26 + (int)(lineHeight * lines) + 14;
+            }
+        }
+        // Mezera mezi kroky (sipka je uvnitr ni, takze se nepocita zvlast).
+        total += Math.Max(0, last - 1) * 32;
+        return total;
+    }
+
     /// <summary>Jeden krok karty - kolecko s cislem, titulek a vysvetleni.</summary>
     private int PaintStep(Graphics g, int x, int top, int width, int number, string title, string text,
-        Font unused, float alpha = 1f)
+        float alpha)
     {
         int badge = 30;
         int textLeft = x + badge + 14;
@@ -514,7 +622,7 @@ public class SaltStudyScreen : AppScreen
             g.FillEllipse(badgeFill, x, top, badge, badge);
         }
         using (var numFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var numBrush = new SolidBrush(Color.White))
+        using (var numBrush = new SolidBrush(Color.FromArgb((int)(255 * alpha), Color.White)))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Center;
@@ -540,9 +648,11 @@ public class SaltStudyScreen : AppScreen
     }
 
     /// <summary>Barevna sipka dolu mezi kroky - plynule se "dorazi" pri odhaleni.</summary>
-    private int PaintArrow(Graphics g, int x, int top)
+    private int PaintArrow(Graphics g, int x, int top, int gap)
     {
-        int length = 26;
+        // Sipka se nakresli tak, aby celkem (krok + mezera + sipka) sedelo na
+        // stejnou mezeru jako jinde - sipka je jen uvnitr mezery.
+        int length = Math.Max(10, Math.Min(26, gap - 10));
         using (var pen = new Pen(Color.FromArgb(150, _topic.Bottom), 2.4f))
         {
             pen.StartCap = LineCap.Round;
@@ -553,7 +663,7 @@ public class SaltStudyScreen : AppScreen
             g.DrawLine(pen, x - 6, top + length - 7, x, top + length);
             g.DrawLine(pen, x + 6, top + length - 7, x, top + length);
         }
-        return top + length + 12;
+        return top;
     }
 
     private void PaintButtons(Graphics g)

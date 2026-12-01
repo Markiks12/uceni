@@ -144,10 +144,8 @@ public class StartForm : Form
         // Ucebni stranky a testy vsech okruhu.
         LessonInfoScreen info = screen as LessonInfoScreen;
         if (info != null) return "info:" + info.Topic.Title;
-        LessonStudyScreen study = screen as LessonStudyScreen;
-        if (study != null) return "study:" + study.Topic.Title;
-        SaltStudyScreen salt = screen as SaltStudyScreen;
-        if (salt != null) return "salt:" + salt.Topic.Title;
+        StepStudyScreen step = screen as StepStudyScreen;
+        if (step != null) return "step:" + step.Topic.Title;
         LessonQuizScreen quiz = screen as LessonQuizScreen;
         if (quiz != null) return "quiz:" + quiz.Topic.Title;
         return "start";
@@ -178,15 +176,18 @@ public class StartForm : Form
             LessonTopic topic = LessonCatalog.Find(name.Substring(5));
             if (topic != null) return new LessonQuizScreen(topic);
         }
-        if (name != null && name.StartsWith("study:", StringComparison.Ordinal))
+        if ((name != null && name.StartsWith("study:", StringComparison.Ordinal)) ||
+            (name != null && name.StartsWith("step:", StringComparison.Ordinal)))
         {
-            LessonTopic topic = LessonCatalog.Find(name.Substring(6));
-            if (topic != null) return new LessonStudyScreen(topic);
+            int cut = name.StartsWith("study:", StringComparison.Ordinal) ? 6 : 5;
+            LessonTopic topic = LessonCatalog.Find(name.Substring(cut));
+            if (topic != null) return new StepStudyScreen(topic);
         }
         if (name != null && name.StartsWith("salt:", StringComparison.Ordinal))
         {
             LessonTopic topic = LessonCatalog.Find(name.Substring(5));
-            if (topic != null) return new SaltStudyScreen(topic);
+            // Soli jsou taky krok za krokem - otevrou se stejnou obrazovkou.
+            if (topic != null) return new StepStudyScreen(topic);
         }
         return new StartScreen();
     }
