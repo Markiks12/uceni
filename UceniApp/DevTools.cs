@@ -28,8 +28,11 @@ public static class DevTools
 
     public static void Save(Control control, string file)
     {
-        // Form se kresli pres DrawToBitmap (vcetne deti, napr. panelu nastaveni).
-        if (control is Form)
+        // Okno se kresli pres obrazovku, ktera si kresli i panel nastaveni.
+        // DrawToBitmap okna panel vynechava, protoze je jen kresleny, ne ovladaci prvek.
+        var form = control as Form;
+        AppScreen screen = form != null ? ScreenOf(form) as AppScreen : control as AppScreen;
+        if (screen == null)
         {
             using (var bmp = new Bitmap(Math.Max(1, control.Width), Math.Max(1, control.Height)))
             {
@@ -39,20 +42,11 @@ public static class DevTools
             return;
         }
 
-        // Cela obrazovka vcetne obsahu a pripadneho panelu nastaveni.
-        using (var bmp = new Bitmap(Math.Max(1, control.Width), Math.Max(1, control.Height)))
+        using (var bmp = new Bitmap(Math.Max(1, screen.Width), Math.Max(1, screen.Height)))
         {
-            var screen = control as AppScreen;
-            if (screen != null)
+            using (var g = Graphics.FromImage(bmp))
             {
-                using (var g = Graphics.FromImage(bmp))
-                {
-                    AppScreen.PaintComplete(screen, g, new Rectangle(0, 0, bmp.Width, bmp.Height));
-                }
-            }
-            else
-            {
-                control.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                AppScreen.PaintComplete(screen, g, new Rectangle(0, 0, bmp.Width, bmp.Height));
             }
             bmp.Save(file, ImageFormat.Png);
         }
@@ -99,7 +93,17 @@ public static class DevTools
         return true;
     }
 
-    /// <summary>Zavreni otevreneho panelu nastaveni.</summary>
+    /// <summary>Prepnuti rezimu bez panelu - pro skripty, ktere panel uz zavrely.</summary>
+    public static void SetDarkDirect(bool dark)
+    {
+        Theme.Dark = dark;
+        AppSettings.DarkMode = dark;
+    }
+
+    /// <summary>
+    /// Zavreni otevreneho panelu nastaveni. Vola ClosePanel, ktery panel hned zlikviduje,
+    /// takze po teto metode FindSettings vraci null.
+    /// </summary>
     public static bool ClosePanelOf(Form form)
     {
         object panel = FindSettings(form);

@@ -40,15 +40,11 @@ $form.WindowState = "Maximized"
 # Pomocne funkce pro -Screenshots: ulozi obrazovku do PNG a udela kliknuti.
 function Save-Screen($control, $file) {
     Write-Host ("snimek " + [IO.Path]::GetFileName($file) + " z " + $control.GetType().Name)
-    # Rozvrzeni a prekresleni okna pred snimkem (novy panel nastaveni jeste nema svou plochu).
+    # Rozvrzeni pred snimkem (novy panel nastaveni jeste nema svou plochu).
     $form.PerformLayout()
     [System.Windows.Forms.Application]::DoEvents()
-    $form.Update()
-    # Snimek celeho okna vcetne panelu nastaveni, ktery je nad obrazovkou.
-    $bmp = [System.Drawing.Bitmap]::new($form.Width, $form.Height)
-    $form.DrawToBitmap($bmp, [System.Drawing.Rectangle]::new(0, 0, $form.Width, $form.Height))
-    $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
+    # Kresli obrazovka sama - vcetne panelu nastaveni, ktery DrawToBitmap okna vynecha.
+    [DevTools]::Save($control, $file)
 }
 
 function Click-Screen($screen, $rect) {
@@ -138,6 +134,8 @@ if ($Screenshots) {
     if (-not (Back-To-Start)) {
         throw "Zpet na uvodni obrazovku se nepovedlo."
     }
+    # Po navratu je uvodni obrazovka nova, takze se musi znovu nacist.
+    $start = [DevTools]::ScreenOf($form)
     Show-Step "krok 8: kolecko"
     Click-Screen $start ([AppScreen]::SettingsButtonRect($start.Width))
     [System.Windows.Forms.Application]::DoEvents()
@@ -156,9 +154,10 @@ if ($Screenshots) {
     [System.Windows.Forms.Application]::DoEvents()
     Save-Screen $start (Join-Path $dir "09-start-tmavy.png")
     Show-Step "krok 12: zpet do svetla"
-    [DevTools]::SetDarkInPanel($form, $false) | Out-Null
-    [DevTools]::ClosePanelOf($form) | Out-Null
+    # Panel uz je zavreny, takze se rezim prepina primo pres Theme (bez panelu).
+    [DevTools]::SetDarkDirect($false)
     $start.Invalidate()
+    [System.Windows.Forms.Application]::DoEvents()
 
     # 10) Dejepis - karta a vyber okruhu.
     Show-Step "krok 13: dejepis"

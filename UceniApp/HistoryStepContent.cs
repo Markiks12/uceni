@@ -167,7 +167,7 @@ public static class HistoryStepContent
                 },
                 new[]
                 {
-                    "Jan Hus kritizoval cirkev a \u017E\u00E1dal n\u00E1pravu.",
+                    "Jan Hus kritizoval c\u00EDrkev a \u017E\u00E1dal n\u00E1pravu.",
                     "Roku 1415 ho up\u00E1lili v Kostnici - jeho p\u0159\u00EDznivci se bou\u0159ili.",
                     "Husitsk\u00E9 v\u00E1lky trvaly 1419\u20131434 a skon\u010Dily u Lipan.",
                 }),

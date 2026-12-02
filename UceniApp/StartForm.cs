@@ -613,6 +613,9 @@ public abstract class AppScreen : Control
             PaintSettingsButton(g, SettingsButtonRect(Width));
         }
         PaintHeader(g);
+        // Obsah obrazovky kresleny obrazovkou samou (karty, okruhy...) musi byt
+        // nad hlavickou, jinak by se pri prekresleni ztratil.
+        OnPaintContent(g);
     }
 
     /// <summary>
@@ -624,8 +627,6 @@ public abstract class AppScreen : Control
         var args = new PaintEventArgs(g, bounds);
         screen.OnPaintBackground(args);
         screen.OnPaint(args);
-        // Obrazovky, ktere si obsah kresli samy (napr. uvodni obrazovka s kartami).
-        screen.OnPaintContent(g);
         ThemeSettingsOverlay overlay = screen.Overlay;
         if (overlay != null)
         {
@@ -1720,7 +1721,7 @@ public class HistoryTopicsForm : TileGridScreen
         if (title == "Novov\u011Bk") return "Z\u00E1mo\u0159sk\u00E9 plavby, revoluce";
         if (title == "1. sv\u011Btov\u00E1 v\u00E1lka") return "Z\u00E1kopy, 1918";
         if (title == "2. sv\u011Btov\u00E1 v\u00E1lka") return "Hitler, okupace, v\u00EDt\u011Bzstv\u00ED";
-        if (title == "Studen\u00E1 v\u00E1lka") return "Atom, vesm\u00EDr, zelezn\u00E1 opona";
+        if (title == "Studen\u00E1 v\u00E1lka") return "Atom, vesm\u00EDr, \u017Eelezn\u00E1 opona";
         if (title == "\u010Cesko 1918\u20131993") return "Republika, komunismus, d\u011Blen\u00ED";
         if (title == "Kultura a vyn\u00E1lezy") return "P\u00EDsmo, knihy, stroje";
         return "";
