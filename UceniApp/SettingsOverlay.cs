@@ -277,7 +277,7 @@ public sealed class ThemeSettingsOverlay : Control
         _lastLayoutRect = bounds;
 
         const int width = 620;
-        const int height = 700;
+        const int height = 780;
         int w = Math.Min(width, bounds.Width - 40);
         if (w < 360) w = Math.Max(1, bounds.Width - 8);
         int h = Math.Min(height, bounds.Height - 40);
@@ -285,18 +285,19 @@ public sealed class ThemeSettingsOverlay : Control
 
         int x = _panel.X + 30;
         int contentWidth = _panel.Width - 60;
-        int y = _panel.Y + 94;
+        // Rovna se s kreslenim: nad dlazdicemi je jeste popisek sekce VZHLED.
+        int y = _panel.Y + 94 + 28;
 
         // Rezimy - dve poloviny sirky (pod nimi jsou jeste popisky).
         int gap = 16;
         int half = (contentWidth - gap) / 2;
-        int tileHeight = 96;
+        int tileHeight = 112;
         _themeRects = new Rectangle[]
         {
             new Rectangle(x, y, half, tileHeight),
             new Rectangle(x + half + gap, y, contentWidth - half - gap, tileHeight),
         };
-        y += tileHeight + 26;
+        y += tileHeight + 50;
 
         // Velikost pisma - tri stejne dilky.
         int segHeight = 34;
@@ -307,7 +308,7 @@ public sealed class ThemeSettingsOverlay : Control
         {
             _fontRects[i] = new Rectangle(x + i * (segWidth + segGap), y, segWidth, segHeight);
         }
-        y += segHeight + 30;
+        y += segHeight + 26 + 26;
 
         // Prepinace.
         _toggleRects = new Rectangle[ToggleCount];
@@ -315,7 +316,7 @@ public sealed class ThemeSettingsOverlay : Control
         int toggleHeight = 26;
         for (int i = 0; i < ToggleCount; i++)
         {
-            _toggleRects[i] = new Rectangle(x + contentWidth - toggleWidth, y + i * 48 + 8, toggleWidth, toggleHeight);
+            _toggleRects[i] = new Rectangle(x + contentWidth - toggleWidth, y + i * 46 + 8, toggleWidth, toggleHeight);
         }
 
         // Spodni tlacitka.
@@ -687,16 +688,16 @@ public sealed class ThemeSettingsOverlay : Control
         PaintSectionLabel(g, x, y, contentWidth, "Vzhled");
         y += 28;
         PaintThemeChoices(g, y);
-        y += 108 + 22;
+        y += 112 + 50;
         PaintFontChoices(g, y);
-        y += 34 + 34;
+        y += 34 + 26;
 
         // Nadpis sekce a radky prepinacu se zarovnavaji s vykreslenymi prvky.
         PaintSectionLabel(g, x, y, contentWidth, "Chov\u00E1n\u00ED");
-        y += 30;
+        y += 26;
         for (int i = 0; i < ToggleCount; i++)
         {
-            PaintToggleRow(g, i, x, y + i * 48);
+            PaintToggleRow(g, i, x, y + i * 46);
         }
 
         PaintDoneButton(g, panel);
@@ -836,28 +837,30 @@ public sealed class ThemeSettingsOverlay : Control
 
         string label = light ? "Sv\u011Btl\u00FD re\u017Eim" : "Tmav\u00FD re\u017Eim";
         string note = light ? "pro den a jasn\u00E9 prost\u0159ed\u00ED" : "pro ve\u010Der, na o\u010Di";
-        int labelY = slot.Y + 58;
+        // Popisek a poznamka jsou az POD nahledem, aby je nahled neprekryl.
+        int labelY = preview.Bottom + 6;
         using (var font = Fonts.Bold(14f))
         using (var brush = new SolidBrush(AppColors.Title))
         {
             // Vyskovy stred popisku = stred horni poloviny mista pod nahledem (text zustava cely uvnitr).
-            g.DrawString(label, font, brush, new RectangleF(slot.X, labelY - 4f, slot.Width, 26f),
+            g.DrawString(label, font, brush, new RectangleF(slot.X, labelY, slot.Width, 22f),
                 StringFormat.GenericTypographic);
         }
         using (var font = Fonts.Regular(11.5f))
         using (var brush = new SolidBrush(AppColors.Subtitle))
         {
-            g.DrawString(note, font, brush, new RectangleF(slot.X, labelY + 16f, slot.Width, 20f),
+            g.DrawString(note, font, brush, new RectangleF(slot.X, labelY + 20f, slot.Width, 20f),
                 StringFormat.GenericTypographic);
         }
     }
 
     private void PaintFontChoices(Graphics g, int y)
     {
+        // Popisek "Velikost pisma" a aktualni hodnota jsou nad tlacitky.
         using (var font = Fonts.Bold(13f))
         using (var brush = new SolidBrush(AppColors.Body))
         {
-            g.DrawString("Velikost p\u00EDsma", font, brush, new PointF(_fontRects[0].X, y + 3));
+            g.DrawString("Velikost p\u00EDsma", font, brush, new PointF(_fontRects[0].X, y - 24));
         }
         using (var font = Fonts.Bold(13f))
         using (var brush = new SolidBrush(AppColors.AccentBottom))
@@ -865,7 +868,7 @@ public sealed class ThemeSettingsOverlay : Control
             string current = AppSettings.FontName;
             float width = g.MeasureString(current, font).Width;
             g.DrawString(current, font, brush,
-                new PointF(_fontRects[2].Right - width, y + 3));
+                new PointF(_fontRects[2].Right - width, y - 24));
         }
         float[] sizes = { 10f, 12.5f, 15.5f };
         for (int i = 0; i < _fontRects.Length; i++)
