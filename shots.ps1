@@ -19,7 +19,7 @@ $usings = @(
     "using System.Data;"
 )
 $fileLines = @()
-foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StepStudy.cs", "StepStudyScreen.cs", "StepContent.cs", "CzechStepContent.cs", "ChemistryStepContent.cs", "MathStepContent.cs", "SaltStudy.cs", "SaltStepContent.cs", "Rewards.cs", "DevTools.cs")) {
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StepStudy.cs", "StepStudyScreen.cs", "StepContent.cs", "CzechStepContent.cs", "ChemistryStepContent.cs", "MathStepContent.cs", "PhysicsLessons.cs", "PhysicsStepContent.cs", "SaltStudy.cs", "SaltStepContent.cs", "Rewards.cs", "DevTools.cs")) {
     $fileLines += [System.IO.File]::ReadAllLines((Join-Path $app $name)) | Where-Object { $_ -notmatch '^\s*using .*;$' }
 }
 $source = ($usings + $fileLines) -join "`r`n"
@@ -287,6 +287,39 @@ Write-Host ("  po Zpet z matiky okruhu: " + (Get-ScreenName) + " (predtim " + $b
 $before = Get-ScreenName
 Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z matiky: " + (Get-ScreenName) + " (predtim " + $before + ")")
+
+# Fyzika - ctvrta karta, okruh pohyb a sila, ucebni stranka, uceni a test.
+$startAgain = $form.Controls[0]
+Click-Screen $startAgain ([DevTools]::Call($startAgain, "CardBounds", 3))
+$phys = $form.Controls[0]
+Write-Host ("  fyzika: " + $phys.GetType().Name + ", okruhu = " + $phys.Items.Length)
+Save-Screen $phys (Join-Path $Out "14-fyzika.png")
+Click-Screen $phys ([DevTools]::Call($phys, "TileBounds", 0))
+$physInfo = $form.Controls[0]
+Write-Host ("  fyzika info: " + $physInfo.GetType().Name)
+$physPad = [DevTools]::Run($physInfo, "PadRect")
+Draw-Line $physInfo ([System.Drawing.Point]::new($physPad.X + 40, $physPad.Y + 90)) ([System.Drawing.Point]::new($physPad.X + $physPad.Width - 50, $physPad.Y + 90))
+Draw-Line $physInfo ([System.Drawing.Point]::new($physPad.X + 70, $physPad.Y + 160)) ([System.Drawing.Point]::new($physPad.X + 260, $physPad.Y + 200))
+Save-Screen $physInfo (Join-Path $Out "15-fyzika-pohyb-info.png")
+Click-Screen $physInfo ([DevTools]::Call($physInfo, "StudyButtonRect", $physInfo.Width))
+$physStudy = $form.Controls[0]
+Write-Host ("  fyzika uceni: " + $physStudy.GetType().Name + ", kroku = " + $physStudy.StepCount)
+Click-Screen $physStudy ([DevTools]::Run($physStudy, "NextRect"))
+Click-Screen $physStudy ([DevTools]::Run($physStudy, "NextRect"))
+Save-Screen $physStudy (Join-Path $Out "15b-fyzika-uceni.png")
+Click-Point $physStudy ($backRect3.X + 20) ($backRect3.Y + 20)
+$physInfo = $form.Controls[0]
+Click-Screen $physInfo ([DevTools]::Call($physInfo, "StartButtonRect", $physInfo.Width))
+$physQuiz = $form.Controls[0]
+$physQuiz.StopAnimations()
+$physQuizPad = [DevTools]::Run($physQuiz, "PadRect")
+Draw-Line $physQuiz ([System.Drawing.Point]::new($physQuizPad.X + 60, $physQuizPad.Y + 70)) ([System.Drawing.Point]::new($physQuizPad.X + 320, $physQuizPad.Y + 70))
+Draw-Line $physQuiz ([System.Drawing.Point]::new($physQuizPad.X + 140, $physQuizPad.Y + 120)) ([System.Drawing.Point]::new($physQuizPad.X + 400, $physQuizPad.Y + 40))
+Save-Screen $physQuiz (Join-Path $Out "16-fyzika-test.png")
+Write-Host ("  fyzika test: " + $physQuiz.GetType().Name + ", otazek = " + $physQuiz.Questions.Length + ", plocha " + $physQuizPad.ToString())
+$pq = $physQuiz.Questions[$physQuiz.Index]
+Click-Screen $physQuiz ([DevTools]::Call($physQuiz, "AnswerRect", $pq.Correct))
+Save-Screen $physQuiz (Join-Path $Out "16b-fyzika-test-odpoved.png")
 
 $form.Close()
 Write-Host ("Hotovo: " + $Out)

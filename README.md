@@ -12,16 +12,20 @@ nebo dlaždici vymění obsah, neotevře nové okno.
   názvosloví solí, chemické reakce, kyseliny a zásady, směsi a roztoky, organické látky.
 - **Matematika** – 9 okruhů: lineární rovnice, procenta, výrazy a vzorce, mocniny a odmocniny,
   funkce, geometrie, Pythagorova věta, podobnost, statistika.
+- **Fyzika** – 9 okruhů: pohyb a síla, tlak a vztlak, práce a energie, elektřina,
+  elektrické obvody, magnetismus, vlnění a zvuk, světlo a optika, astronomie.
 
 Každý okruh má **stejnou učební stránku a stejný test**, takže se všechny předměty ovládají
 stejně a vypadají stejně.
 
-Dohromady je v aplikaci **452 otázek** (168 čeština, 138 chemie, 146 matematika) a u těžších
-okruhů jsou i náročnější příklady – rovnice se zlomky a závorkami, procenta s promilemi,
-oxidační čísla nebo vyjmenovaná slova v širších souvislostech.
+Dohromady je v aplikaci **592 otázek** (167 čeština, 137 chemie, 145 matematika, 143 fyzika)
+a u těžších okruhů jsou i náročnější příklady – rovnice se zlomky a závorkami, procenta
+s promilemi, oxidační čísla, vyjmenovaná slova v širších souvislostech nebo fyzikální
+výpočty s jednotkami.
 
 **Místo na kreslení mají všechny předměty.** Plocha je na učební stránce vedle kartiček,
-v učení krok za krokem i v testu pod otázkou u **každé otázky** – u češtiny, chemie i matematiky.
+v učení krok za krokem i v testu pod otázkou u **každé otázky** – u češtiny, chemie, matematiky
+i fyziky.
 Dá se na ni kreslit myší (nebo dotykovým perem) – třeba si tam spočítat příklad nebo načrtnout schéma.
 
 Plocha má v horní liště tyto nástroje:
@@ -42,8 +46,8 @@ v hlavním okně, takže se při přepnutí nic neztratí.
 U každé nové otázky je plocha automaticky prázdná. Klik do plochy neposouvá test dál,
 takže se dá kreslit i po odpovědi.
 
-**Každý okruh se učí celý postup krok za krokem.** U **všech** okruhů (čeština, chemie
-i matematika) tlačítko **„Učit se“** otevře stejné učení, které ukazuje **celý postup**:
+**Každý okruh se učí celý postup krok za krokem.** U **všech** okruhů (čeština, chemie,
+matematika i fyzika) tlačítko **„Učit se“** otevře stejné učení, které ukazuje **celý postup**:
 kroky se postupně odhalují, mezi nimi jsou barevné **šipky**, jak na sebe navazují, a na konci
 je výsledek. Každý krok má vysvětlení, takže je vidět, jak se k výsledku dojde – ne jen hotová
 odpověď.
@@ -59,9 +63,9 @@ u chemie přes určení prvku, aniontu nebo oxidu.
 
 ## Obrazovky
 
-1. **Úvodní výběr předmětu** – tři karty: Český jazyk (modrá), Chemie (zelená), Matematika
-   (oranžová). Když už máš nějaké body, nahoře se ukáže proužek s body a počtem dokončených testů.
-   Na této obrazovce **není** tlačítko Zpět (není se kam vracet).
+1. **Úvodní výběr předmětu** – čtyři karty: Český jazyk (modrá), Chemie (zelená), Matematika
+   (oranžová), Fyzika (fialová). Když už máš nějaké body, nahoře se ukáže proužek s body
+   a počtem dokončených testů. Na této obrazovce **není** tlačítko Zpět (není se kam vracet).
 2. **Výběr okruhu** – dlaždice všech okruhů daného předmětu s krátkým popisem.
 3. **Učební stránka okruhu** – kartičky s pravidly v mřížce, tip, volba počtu otázek
    (5 / 10 / 15, výchozí je 15) a dvě tlačítka: **„Učit se“** a **„Vyzkoušet“**.
@@ -163,6 +167,7 @@ nepodepsaných nově vytvořených `.exe` / `.dll`. Proto se okno skládá pří
 - `UceniApp\CzechLessons.cs` — obsah českého jazyka (pravidla a otázky)
 - `UceniApp\ChemistryLessons.cs` — obsah chemie (pravidla a otázky)
 - `UceniApp\MathLessons.cs` — obsah matematiky (pravidla a otázky)
+- `UceniApp\PhysicsLessons.cs` — obsah fyziky (pravidla a otázky)
 - `UceniApp\DrawingPad.cs` — místo na kreslení pro všechny předměty (barvy, tloušťka, tvary, guma, undo)
 - `UceniApp\DrawWindow.cs` — samostatné velké okno jen na kreslení (zavírá se ručně)
 - `UceniApp\StepStudyScreen.cs` — učení krok za krokem se šipkami pro všechny okruhy (i soli)
@@ -171,6 +176,7 @@ nepodepsaných nově vytvořených `.exe` / `.dll`. Proto se okno skládá pří
 - `UceniApp\CzechStepContent.cs` — postupné příklady pro české okruhy
 - `UceniApp\ChemistryStepContent.cs` — postupné příklady pro chemické okruhy
 - `UceniApp\MathStepContent.cs` — postupné příklady pro matematické okruhy
+- `UceniApp\PhysicsStepContent.cs` — postupné příklady pro fyzikální okruhy
 - `UceniApp\SaltStepContent.cs` — postupné příklady pro soli (dva směry)
 - `UceniApp\Rewards.cs` — body, řady, hvězdičky a konfety
 - `UceniApp\DevTools.cs` — pomocné metody jen pro vývoj (uložení obrazovky do PNG)

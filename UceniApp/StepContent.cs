@@ -38,6 +38,7 @@ public static class StepContent
         Add(CzechStepContent.Build(_banks));
         Add(ChemistryStepContent.Build(_banks));
         Add(MathStepContent.Build(_banks));
+        Add(PhysicsStepContent.Build(_banks));
     }
 
     private static void Add(Dictionary<string, StepBank> source)

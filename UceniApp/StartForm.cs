@@ -137,6 +137,7 @@ public class StartForm : Form
         if (screen is CzechTopicsForm) return "cesky";
         if (screen is ChemistryTopicsForm) return "chemie";
         if (screen is MathTopicsForm) return "matika";
+        if (screen is PhysicsTopicsForm) return "fyzika";
         if (screen is SlovesneTridyScreen) return "tridy";
         if (screen is PravopisInfoScreen) return "pravopis";
         if (screen is PravopisQuizScreen) return "pravopis-test";
@@ -163,6 +164,7 @@ public class StartForm : Form
         if (name == "cesky") return new CzechTopicsForm();
         if (name == "chemie") return new ChemistryTopicsForm();
         if (name == "matika") return new MathTopicsForm();
+        if (name == "fyzika") return new PhysicsTopicsForm();
         if (name == "tridy") return new SlovesneTridyScreen();
         if (name == "pravopis") return new PravopisInfoScreen();
         if (name == "pravopis-test") return new PravopisQuizScreen();
@@ -262,6 +264,8 @@ public static class AppColors
     public static readonly Color GreenBottom = Color.FromArgb(28, 168, 113);
     public static readonly Color OrangeTop = Color.FromArgb(255, 190, 96);
     public static readonly Color OrangeBottom = Color.FromArgb(236, 143, 40);
+    public static readonly Color VioletTop = Color.FromArgb(164, 140, 250);
+    public static readonly Color VioletBottom = Color.FromArgb(112, 80, 214);
     public static readonly Color Correct = Color.FromArgb(22, 150, 98);
     public static readonly Color Wrong = Color.FromArgb(214, 70, 86);
     public static readonly Color CorrectSoft = Color.FromArgb(230, 247, 238);
@@ -669,6 +673,7 @@ public enum SubjectIcon
     Czech,
     Chemistry,
     Math,
+    Physics,
     Pencil
 }
 
@@ -1237,6 +1242,56 @@ public class MathTopicsForm : TileGridScreen
     }
 }
 
+/// <summary>
+/// Obrazovka pro vyber uciva fyziky pro 8. a 9. tridu.
+/// </summary>
+public class PhysicsTopicsForm : TileGridScreen
+{
+    public PhysicsTopicsForm()
+        : base("Fyzika",
+               "U\u010Divo 8. a 9. t\u0159\u00EDdy \u2013 vyber si okruh a procvi\u010D si ho",
+               CreateOptions(), 5, 210, 24)
+    {
+    }
+
+    public static TileOption[] CreateOptions()
+    {
+        LessonTopic[] topics = LessonCatalog.PhysicsTopics();
+        var items = new TileOption[topics.Length];
+        for (int i = 0; i < topics.Length; i++)
+        {
+            LessonTopic t = topics[i];
+            items[i] = new TileOption(t.Title, ShortDescription(t.Title), SubjectIcon.Physics, t.Top, t.Bottom);
+        }
+        return items;
+    }
+
+    private static string ShortDescription(string title)
+    {
+        if (title == "Pohyb a s\u00EDla") return "Rychlost, dr\u00E1ha a Newtonovy z\u00E1kony";
+        if (title == "Tlak a vztlak") return "Tlak, hydrostatika, Archim\u00E9des";
+        if (title == "Pr\u00E1ce a energie") return "Pr\u00E1ce, v\u00FDkon, energie";
+        if (title == "Elekt\u0159ina") return "N\u00E1boj, proud, nap\u011Bt\u00ED";
+        if (title == "Elektrick\u00E9 obvody") return "S\u00E9rie, paraleln\u011B, pojistky";
+        if (title == "Magnetismus") return "Magnety, pole, elektromagnet";
+        if (title == "Vln\u011Bn\u00ED a zvuk") return "Frekvence, zvuk, echo";
+        if (title == "Sv\u011Btlo a optika") return "Odraz, lom, \u010Do\u010Dky";
+        if (title == "Astronomie") return "Planety, M\u011Bs\u00EDc, ro\u010Dn\u00ED obdob\u00ED";
+        return "";
+    }
+
+    protected override void OnTileClick(int index)
+    {
+        string title = Items[index].Title;
+        if (Host == null) return;
+        LessonTopic topic = LessonCatalog.Find(title);
+        if (topic != null)
+        {
+            Host.Push(new LessonInfoScreen(topic));
+        }
+    }
+}
+
 /// <summary>Jedna slovesna trida: nazev, zakonceni, vzory a priklady.</summary>
 public sealed class VerbClass
 {
@@ -1299,23 +1354,23 @@ public class SlovesneTridyScreen : TileGridScreen
 }
 
 /// <summary>
-/// Uvodni obrazovka - tri predmety jako zaoblene karty: Cesky jazyk, Chemie, Matematika.
-/// Cesky jazyk otevre vyber okruhu ve stejnem okne.
+/// Uvodni obrazovka - ctyri predmety jako zaoblene karty: Cesky jazyk, Chemie, Matematika, Fyzika.
+/// Kazda karta otevre vyber okruhu ve stejnem okne.
 /// </summary>
 public class StartScreen : AppScreen
 {
-    private readonly string[] _titles = { "\u010Cesk\u00FD jazyk", "Chemie", "Matematika" };
-    private readonly string[] _descriptions = { "12 okruh\u016F \u2013 pravopis, skladba, literatura", "10 okruh\u016F \u2013 n\u00E1zvoslov\u00ED, soli, reakce", "9 okruh\u016F \u2013 rovnice, procenta, geometrie" };
-    private readonly SubjectIcon[] _icons = { SubjectIcon.Czech, SubjectIcon.Chemistry, SubjectIcon.Math };
-    private readonly Color[] _tops = { AppColors.AccentTop, AppColors.GreenTop, AppColors.OrangeTop };
-    private readonly Color[] _bottoms = { AppColors.AccentBottom, AppColors.GreenBottom, AppColors.OrangeBottom };
-    private readonly float[] _progress = { 0f, 0f, 0f };
-    private readonly float[] _hover = { 0f, 0f, 0f };
+    private readonly string[] _titles = { "\u010Cesk\u00FD jazyk", "Chemie", "Matematika", "Fyzika" };
+    private readonly string[] _descriptions = { "12 okruh\u016F \u2013 pravopis, skladba, literatura", "10 okruh\u016F \u2013 n\u00E1zvoslov\u00ED, soli, reakce", "9 okruh\u016F \u2013 rovnice, procenta, geometrie", "9 okruh\u016F \u2013 s\u00EDly, elekt\u0159ina, optika" };
+    private readonly SubjectIcon[] _icons = { SubjectIcon.Czech, SubjectIcon.Chemistry, SubjectIcon.Math, SubjectIcon.Physics };
+    private readonly Color[] _tops = { AppColors.AccentTop, AppColors.GreenTop, AppColors.OrangeTop, AppColors.VioletTop };
+    private readonly Color[] _bottoms = { AppColors.AccentBottom, AppColors.GreenBottom, AppColors.OrangeBottom, AppColors.VioletBottom };
+    private readonly float[] _progress = { 0f, 0f, 0f, 0f };
+    private readonly float[] _hover = { 0f, 0f, 0f, 0f };
     private int _hoverIndex = -1;
     private readonly Timer _introTimer;
     private int _introTick;
 
-    private const int Gap = 30;
+    private const int Gap = 24;
 
     public StartScreen()
     {
@@ -1414,13 +1469,13 @@ public class StartScreen : AppScreen
         Invalidate();
     }
 
-    /// <summary>Poloha karty - tri ctverce na stred.</summary>
+    /// <summary>Poloha karty - ctyri ctverce na stred.</summary>
     public Rectangle CardBounds(int index)
     {
         int count = _titles.Length;
         int topStart = ContentTop + 14;
         int freeHeight = Height - topStart - 20;
-        int side = Math.Min((Width - Gap * (count - 1) - 90) / count, freeHeight);
+        int side = Math.Min((Width - Gap * (count - 1) - 120) / count, freeHeight);
         side = Math.Max(120, Math.Min(side, 500));
         int total = side * count + Gap * (count - 1);
         int left = (Width - total) / 2;
@@ -1463,6 +1518,10 @@ public class StartScreen : AppScreen
             else if (_icons[i] == SubjectIcon.Math)
             {
                 Host.Push(new MathTopicsForm());
+            }
+            else if (_icons[i] == SubjectIcon.Physics)
+            {
+                Host.Push(new PhysicsTopicsForm());
             }
             else
             {
@@ -2828,6 +2887,9 @@ public static class SubjectIconPainter
             case SubjectIcon.Math:
                 PaintMath(g, c, s);
                 break;
+            case SubjectIcon.Physics:
+                PaintPhysics(g, c, s);
+                break;
             case SubjectIcon.Pencil:
                 PaintPencil(g, c, s);
                 break;
@@ -2950,6 +3012,23 @@ public static class SubjectIconPainter
                 }
                 g.DrawString(symbols[i], symbolFont, symbolBrush, tileRect, format);
             }
+        }
+    }
+
+    /// <summary>Jadro s obehy - fyzika.</summary>
+    private static void PaintPhysics(Graphics g, PointF c, float s)
+    {
+        using (var orbit = new Pen(Color.FromArgb(240, Color.White), s * 0.032f))
+        using (var nucleus = new SolidBrush(Color.White))
+        using (var glow = new SolidBrush(Color.FromArgb(235, Color.White)))
+        {
+            g.DrawEllipse(orbit, c.X - s * 0.31f, c.Y - s * 0.13f, s * 0.62f, s * 0.26f);
+            g.DrawEllipse(orbit, c.X - s * 0.19f, c.Y - s * 0.31f, s * 0.38f, s * 0.62f);
+            g.FillEllipse(nucleus, c.X - s * 0.09f, c.Y - s * 0.09f, s * 0.18f, s * 0.18f);
+
+            g.FillEllipse(glow, c.X + s * 0.24f, c.Y - s * 0.055f, s * 0.075f, s * 0.075f);
+            g.FillEllipse(glow, c.X - s * 0.29f, c.Y + s * 0.03f, s * 0.065f, s * 0.065f);
+            g.FillEllipse(glow, c.X - s * 0.055f, c.Y - s * 0.27f, s * 0.06f, s * 0.06f);
         }
     }
 

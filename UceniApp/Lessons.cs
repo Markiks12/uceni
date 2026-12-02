@@ -100,6 +100,11 @@ public static class LessonCatalog
             {
                 _topics[t.Title] = t;
             }
+            LessonTopic[] phys = PhysicsTopics();
+            foreach (LessonTopic t in phys)
+            {
+                _topics[t.Title] = t;
+            }
         }
         LessonTopic found;
         return _topics.TryGetValue(title, out found) ? found : null;
@@ -154,6 +159,22 @@ public static class LessonCatalog
             MathLessons.Pythagoras(),
             MathLessons.Podobnost(),
             MathLessons.Statistika(),
+        };
+    }
+
+    public static LessonTopic[] PhysicsTopics()
+    {
+        return new LessonTopic[]
+        {
+            PhysicsLessons.Pohyb(),
+            PhysicsLessons.Tlak(),
+            PhysicsLessons.Prace(),
+            PhysicsLessons.Elektrina(),
+            PhysicsLessons.Obvody(),
+            PhysicsLessons.Magnetismus(),
+            PhysicsLessons.Vlneni(),
+            PhysicsLessons.Optika(),
+            PhysicsLessons.Astronomie(),
         };
     }
 }
