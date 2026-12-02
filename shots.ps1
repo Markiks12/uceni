@@ -16,10 +16,11 @@ $usings = @(
     "using System.Drawing.Text;",
     "using System.Drawing.Imaging;",
     "using System.Windows.Forms;",
-    "using System.Data;"
+    "using System.Data;",
+    "using System.IO;"
 )
 $fileLines = @()
-foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StepStudy.cs", "StepStudyScreen.cs", "StepContent.cs", "CzechStepContent.cs", "ChemistryStepContent.cs", "MathStepContent.cs", "PhysicsLessons.cs", "PhysicsStepContent.cs", "SaltStudy.cs", "SaltStepContent.cs", "Rewards.cs", "DevTools.cs")) {
+foreach ($name in @("StartForm.cs", "Lessons.cs", "CzechLessons.cs", "ChemistryLessons.cs", "MathLessons.cs", "DrawingPad.cs", "DrawWindow.cs", "StepStudy.cs", "StepStudyScreen.cs", "StepContent.cs", "CzechStepContent.cs", "ChemistryStepContent.cs", "MathStepContent.cs", "PhysicsLessons.cs", "PhysicsStepContent.cs", "HistoryLessons.cs", "HistoryStepContent.cs", "GeographyLessons.cs", "GeographyStepContent.cs", "Settings.cs", "SettingsOverlay.cs", "SaltStudy.cs", "SaltStepContent.cs", "Rewards.cs", "DevTools.cs")) {
     $fileLines += [System.IO.File]::ReadAllLines((Join-Path $app $name)) | Where-Object { $_ -notmatch '^\s*using .*;$' }
 }
 $source = ($usings + $fileLines) -join "`r`n"
@@ -77,16 +78,16 @@ function Click-Screen($screen, $rect) {
     try { $type.GetMethod("OnMouseUp", $flags).Invoke($screen, [object[]]@([System.Windows.Forms.MouseEventArgs]::new([System.Windows.Forms.MouseButtons]::Left, 1, $point.X, $point.Y, 0))) | Out-Null } catch { Write-Host ("  CHYBA OnMouseUp: " + $_.Exception.InnerException.Message) }
 }
 
-$start = $form.Controls[0]
+$start = [DevTools]::ScreenOf($form)
 Save-Screen $start (Join-Path $Out "01-start.png")
 
 # Cestina - kliknuti na kartu predmetu, prvni okruh.
 Click-Screen $start ([DevTools]::Call($start, "CardBounds", 0))
-$topics = $form.Controls[0]
+$topics = [DevTools]::ScreenOf($form)
 Save-Screen $topics (Join-Path $Out "02-cesky.png")
 
 Click-Screen $topics ([DevTools]::Call($topics, "TileBounds", 0))
-$info = $form.Controls[0]
+$info = [DevTools]::ScreenOf($form)
 Save-Screen $info (Join-Path $Out "03-pravopis-info.png")
 
 # Plocha na kresleni ma kazdy okruh - ukazeme ji s nakreslenou carou
@@ -119,7 +120,7 @@ if ($padField -ne $null) {
 
 # Ucit se - krok za krokem se sipkami.
 Click-Screen $info ([DevTools]::Call($info, "StudyButtonRect", $info.Width))
-$study = $form.Controls[0]
+$study = [DevTools]::ScreenOf($form)
 Write-Host ("  uceni: " + $study.GetType().Name + ", kroku = " + $study.StepCount)
 # Odhal dva kroky, aby byly videt sipky a postupne odhalovani.
 Click-Screen $study ([DevTools]::Run($study, "NextRect"))
@@ -128,10 +129,10 @@ Save-Screen $study (Join-Path $Out "03b-uceni-bod.png")
 # Zpet na ucebni stranku.
 $backRect = [AppScreen]::BackRect
 Click-Point $study ($backRect.X + 20) ($backRect.Y + 20)
-$info = $form.Controls[0]
+$info = [DevTools]::ScreenOf($form)
 
 Click-Screen $info ([DevTools]::Call($info, "StartButtonRect", $info.Width))
-$quiz = $form.Controls[0]
+$quiz = [DevTools]::ScreenOf($form)
 $quiz.StopAnimations()
 Save-Screen $quiz (Join-Path $Out "04-test-otazka.png")
 
@@ -157,30 +158,30 @@ Write-Host ("  vysledek: " + $quiz.CorrectCount() + "/" + $quiz.Questions.Length
 
 # Zpetne navigovani z vysledku.
 Click-Screen $quiz ([AppScreen]::BackRect)
-$after = $form.Controls[0]
+$after = [DevTools]::ScreenOf($form)
 Write-Host ("  po Zpet z vysledku: " + $after.GetType().Name)
 if ($after.GetType().Name -eq "LessonInfoScreen") {
     Click-Screen $after ([AppScreen]::BackRect)
-    $after = $form.Controls[0]
+    $after = [DevTools]::ScreenOf($form)
 }
 Write-Host ("  po Zpet z okruhu: " + $after.GetType().Name)
 Click-Screen $after ([AppScreen]::BackRect)
-$after = $form.Controls[0]
+$after = [DevTools]::ScreenOf($form)
 Write-Host ("  po Zpet z predmetu: " + $after.GetType().Name)
 
 # Chemie - druha karta, okruh nazvoslovi soli, test.
 Click-Screen $after ([DevTools]::Call($after, "CardBounds", 1))
-$chem = $form.Controls[0]
+$chem = [DevTools]::ScreenOf($form)
 Write-Host ("  chemie: " + $chem.GetType().Name)
 Save-Screen $chem (Join-Path $Out "07-chemie.png")
 Click-Screen $chem ([DevTools]::Call($chem, "TileBounds", 5))
-$chemInfo = $form.Controls[0]
+$chemInfo = [DevTools]::ScreenOf($form)
 Write-Host ("  chemie info: " + $chemInfo.GetType().Name)
 Save-Screen $chemInfo (Join-Path $Out "08-chemie-soli-info.png")
 
 # Uceni soli se sipkami - krok za krokem, ukazeme odhalene kroky.
 Click-Screen $chemInfo ([DevTools]::Call($chemInfo, "StudyButtonRect", $chemInfo.Width))
-$saltStudy = $form.Controls[0]
+$saltStudy = [DevTools]::ScreenOf($form)
 Write-Host ("  uceni soli: " + $saltStudy.GetType().Name)
 if ($saltStudy.GetType().Name -eq "StepStudyScreen") {
     Click-Screen $saltStudy ([DevTools]::Run($saltStudy, "NextRect"))
@@ -188,17 +189,17 @@ if ($saltStudy.GetType().Name -eq "StepStudyScreen") {
     Save-Screen $saltStudy (Join-Path $Out "08b-soli-uceni.png")
     $backRect2 = [AppScreen]::BackRect
     Click-Point $saltStudy ($backRect2.X + 20) ($backRect2.Y + 20)
-    $chemInfo = $form.Controls[0]
+    $chemInfo = [DevTools]::ScreenOf($form)
 }
 
 Click-Screen $chemInfo ([DevTools]::Call($chemInfo, "StartButtonRect", $chemInfo.Width))
-$chemQuiz = $form.Controls[0]
+$chemQuiz = [DevTools]::ScreenOf($form)
 $chemQuiz.StopAnimations()
 Save-Screen $chemQuiz (Join-Path $Out "09-chemie-test.png")
 Write-Host ("  chemie test: " + $chemQuiz.GetType().Name + ", otazek = " + $chemQuiz.Questions.Length)
 
 function Get-ScreenName() {
-    $c = $form.Controls[0]
+    $c = [DevTools]::ScreenOf($form)
     if ($null -eq $c) { return "(zadna)" }
     if ($c.IsDisposed) { return "(zavrena)" }
     return $c.GetType().Name
@@ -206,18 +207,18 @@ function Get-ScreenName() {
 
 # Zpet z testu -> ucebni stranka -> okruhy -> uvodni obrazovka.
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z chemie testu: " + (Get-ScreenName) + " (predtim " + $before + ")")
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z chemie okruhu: " + (Get-ScreenName) + " (predtim " + $before + ")")
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z chemie: " + (Get-ScreenName) + " (predtim " + $before + ")")
 
 # Zpet z uvodni obrazovky nic nedela (Zpet tam neni).
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  klik na Zpet z uvodni: " + (Get-ScreenName) + " (predtim " + $before + ")")
 
 function Draw-Line($screen, $from, $to) {
@@ -236,13 +237,13 @@ function Draw-Line($screen, $from, $to) {
 }
 
 # Matematika - treti karta, okruh rovnice, ucebni stranka a test.
-$startAgain = $form.Controls[0]
+$startAgain = [DevTools]::ScreenOf($form)
 Click-Screen $startAgain ([DevTools]::Call($startAgain, "CardBounds", 2))
-$math = $form.Controls[0]
+$math = [DevTools]::ScreenOf($form)
 Write-Host ("  matematika: " + $math.GetType().Name + ", okruhu = " + $math.Items.Length)
 Save-Screen $math (Join-Path $Out "10-matika.png")
 Click-Screen $math ([DevTools]::Call($math, "TileBounds", 0))
-$mathInfo = $form.Controls[0]
+$mathInfo = [DevTools]::ScreenOf($form)
 Write-Host ("  matika info: " + $mathInfo.GetType().Name)
 
 # Na ucebni strance se predvede kresleni vypoctu.
@@ -251,16 +252,16 @@ Draw-Line $mathInfo ([System.Drawing.Point]::new($infoPad.X + 50, $infoPad.Y + 1
 Draw-Line $mathInfo ([System.Drawing.Point]::new($infoPad.X + 80, $infoPad.Y + 170)) ([System.Drawing.Point]::new($infoPad.X + $infoPad.Width - 90, $infoPad.Y + 230))
 Save-Screen $mathInfo (Join-Path $Out "11-matika-rovnice-info.png")
 Click-Screen $mathInfo ([DevTools]::Call($mathInfo, "StudyButtonRect", $mathInfo.Width))
-$mathStudy = $form.Controls[0]
+$mathStudy = [DevTools]::ScreenOf($form)
 Write-Host ("  matika uceni: " + $mathStudy.GetType().Name + ", kroku = " + $mathStudy.StepCount)
 Click-Screen $mathStudy ([DevTools]::Run($mathStudy, "NextRect"))
 Click-Screen $mathStudy ([DevTools]::Run($mathStudy, "NextRect"))
 Save-Screen $mathStudy (Join-Path $Out "11b-matika-uceni.png")
 $backRect3 = [AppScreen]::BackRect
 Click-Point $mathStudy ($backRect3.X + 20) ($backRect3.Y + 20)
-$mathInfo = $form.Controls[0]
+$mathInfo = [DevTools]::ScreenOf($form)
 Click-Screen $mathInfo ([DevTools]::Call($mathInfo, "StartButtonRect", $mathInfo.Width))
-$mathQuiz = $form.Controls[0]
+$mathQuiz = [DevTools]::ScreenOf($form)
 $mathQuiz.StopAnimations()
 
 # V testu se take predvede kresleni.
@@ -279,38 +280,38 @@ Save-Screen $mathQuiz (Join-Path $Out "13-matika-test-odpoved.png")
 Write-Host ("  plocha po odpovedi: " + $quizPad2.ToString())
 
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z matiky testu: " + (Get-ScreenName) + " (predtim " + $before + ")")
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z matiky okruhu: " + (Get-ScreenName) + " (predtim " + $before + ")")
 $before = Get-ScreenName
-Click-Screen $form.Controls[0] ([AppScreen]::BackRect)
+Click-Screen ([DevTools]::ScreenOf($form)) ([AppScreen]::BackRect)
 Write-Host ("  po Zpet z matiky: " + (Get-ScreenName) + " (predtim " + $before + ")")
 
 # Fyzika - ctvrta karta, okruh pohyb a sila, ucebni stranka, uceni a test.
-$startAgain = $form.Controls[0]
+$startAgain = [DevTools]::ScreenOf($form)
 Click-Screen $startAgain ([DevTools]::Call($startAgain, "CardBounds", 3))
-$phys = $form.Controls[0]
+$phys = [DevTools]::ScreenOf($form)
 Write-Host ("  fyzika: " + $phys.GetType().Name + ", okruhu = " + $phys.Items.Length)
 Save-Screen $phys (Join-Path $Out "14-fyzika.png")
 Click-Screen $phys ([DevTools]::Call($phys, "TileBounds", 0))
-$physInfo = $form.Controls[0]
+$physInfo = [DevTools]::ScreenOf($form)
 Write-Host ("  fyzika info: " + $physInfo.GetType().Name)
 $physPad = [DevTools]::Run($physInfo, "PadRect")
 Draw-Line $physInfo ([System.Drawing.Point]::new($physPad.X + 40, $physPad.Y + 90)) ([System.Drawing.Point]::new($physPad.X + $physPad.Width - 50, $physPad.Y + 90))
 Draw-Line $physInfo ([System.Drawing.Point]::new($physPad.X + 70, $physPad.Y + 160)) ([System.Drawing.Point]::new($physPad.X + 260, $physPad.Y + 200))
 Save-Screen $physInfo (Join-Path $Out "15-fyzika-pohyb-info.png")
 Click-Screen $physInfo ([DevTools]::Call($physInfo, "StudyButtonRect", $physInfo.Width))
-$physStudy = $form.Controls[0]
+$physStudy = [DevTools]::ScreenOf($form)
 Write-Host ("  fyzika uceni: " + $physStudy.GetType().Name + ", kroku = " + $physStudy.StepCount)
 Click-Screen $physStudy ([DevTools]::Run($physStudy, "NextRect"))
 Click-Screen $physStudy ([DevTools]::Run($physStudy, "NextRect"))
 Save-Screen $physStudy (Join-Path $Out "15b-fyzika-uceni.png")
 Click-Point $physStudy ($backRect3.X + 20) ($backRect3.Y + 20)
-$physInfo = $form.Controls[0]
+$physInfo = [DevTools]::ScreenOf($form)
 Click-Screen $physInfo ([DevTools]::Call($physInfo, "StartButtonRect", $physInfo.Width))
-$physQuiz = $form.Controls[0]
+$physQuiz = [DevTools]::ScreenOf($form)
 $physQuiz.StopAnimations()
 $physQuizPad = [DevTools]::Run($physQuiz, "PadRect")
 Draw-Line $physQuiz ([System.Drawing.Point]::new($physQuizPad.X + 60, $physQuizPad.Y + 70)) ([System.Drawing.Point]::new($physQuizPad.X + 320, $physQuizPad.Y + 70))

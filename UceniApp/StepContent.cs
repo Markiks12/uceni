@@ -39,6 +39,8 @@ public static class StepContent
         Add(ChemistryStepContent.Build(_banks));
         Add(MathStepContent.Build(_banks));
         Add(PhysicsStepContent.Build(_banks));
+        Add(HistoryStepContent.Build(_banks));
+        Add(GeographyStepContent.Build(_banks));
     }
 
     private static void Add(Dictionary<string, StepBank> source)

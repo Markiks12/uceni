@@ -171,10 +171,10 @@ public class DrawWindow : Form
         {
             g.FillPath(shadow, shadowPath);
         }
-        using (var fill = new SolidBrush(Color.White))
-        using (var border = new Pen(Color.FromArgb(214, 226, 246), 1f))
-        using (var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var textBrush = new SolidBrush(AppColors.AccentBottom))
+        using (var fill = new SolidBrush(Theme.ButtonFill))
+        using (var border = new Pen(Theme.ButtonBorder, 1f))
+        using (var font = Fonts.FontAt(16f, FontStyle.Bold))
+        using (var textBrush = new SolidBrush(Theme.Tune(AppColors.AccentBottom)))
         {
             using (var path = StartForm.RoundedRect(rect, 22f))
             {

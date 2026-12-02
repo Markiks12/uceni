@@ -184,7 +184,7 @@ public class StepStudyScreen : AppScreen
     {
         int width = cardWidth - 64;
         using (var g = CreateGraphics())
-        using (var taskFont = new Font("Segoe UI Semibold", 34f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var taskFont = Fonts.FontAt(34f, FontStyle.Bold))
         {
             float taskLine = taskFont.GetHeight(g);
             int maxTaskLines = 1;
@@ -436,10 +436,8 @@ public class StepStudyScreen : AppScreen
 
     // ---- kresleni -------------------------------------------------------
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintContent(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
@@ -469,10 +467,11 @@ public class StepStudyScreen : AppScreen
 
     private void PaintChip(Graphics g, Rectangle rect, string text, bool chosen, float hover)
     {
+        Color accent = Theme.Tune(_topic.Bottom);
         Color fill = chosen
-            ? Color.FromArgb(232, 238, 252)
-            : MixColor(Color.FromArgb(248, 249, 252), Color.FromArgb(244, 247, 253), hover);
-        Color border = chosen ? _topic.Bottom : Color.FromArgb(226, 231, 242);
+            ? Theme.AccentSoft
+            : Theme.Mix(Theme.Soft, Theme.SoftHover, hover);
+        Color border = chosen ? accent : Theme.Line;
         using (var brush = new SolidBrush(fill))
         using (var pen = new Pen(border, chosen ? 1.6f : 1.2f))
         using (var path = StartForm.RoundedRect(rect, 20f))
@@ -480,8 +479,8 @@ public class StepStudyScreen : AppScreen
             g.FillPath(brush, path);
             g.DrawPath(pen, path);
         }
-        using (var font = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var brush = new SolidBrush(chosen ? _topic.Bottom : Color.FromArgb(82, 98, 128)))
+        using (var font = Fonts.FontAt(13.5f, FontStyle.Bold))
+        using (var brush = new SolidBrush(chosen ? accent : AppColors.Body))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Center;
@@ -518,8 +517,8 @@ public class StepStudyScreen : AppScreen
         }
 
         int cursor;
-        using (var labelFont = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var labelBrush = new SolidBrush(_topic.Bottom))
+        using (var labelFont = Fonts.FontAt(13.5f, FontStyle.Bold))
+        using (var labelBrush = new SolidBrush(Theme.Tune(_topic.Bottom)))
         {
             float labelHeight = labelFont.GetHeight(g);
             g.DrawString(ex.TaskLabel, labelFont, labelBrush,
@@ -527,7 +526,7 @@ public class StepStudyScreen : AppScreen
         }
 
         int taskTop = card.Y + 34 + 24;
-        using (var taskFont = new Font("Segoe UI Semibold", 34f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var taskFont = Fonts.FontAt(34f, FontStyle.Bold))
         using (var taskBrush = new SolidBrush(AppColors.Title))
         {
             string task = TileGridScreen.WrapTextSafe(g, ex.Task, taskFont, width);
@@ -575,7 +574,7 @@ public class StepStudyScreen : AppScreen
         g.ResetClip();
 
         // Vysledek se ukaze, az kdyz jsou vsechny kroky.
-        using (var resultFont = new Font("Segoe UI Semibold", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var resultFont = Fonts.FontAt(17f, FontStyle.Bold))
         using (var resultBrush = new SolidBrush(_revealed >= StepCount ? AppColors.Correct : Color.FromArgb(150, AppColors.Subtitle)))
         {
             string result = "V\u00FDsledek: " + ex.Answer;
@@ -594,7 +593,7 @@ public class StepStudyScreen : AppScreen
         int textWidth = width - 30 - 14;
         int total = 0;
         int last = Math.Min(count, ex.StepTexts.Length);
-        using (var bodyFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(13.5f, FontStyle.Regular))
         {
             float lineHeight = bodyFont.GetHeight(g);
             for (int i = 0; i < last; i++)
@@ -621,7 +620,7 @@ public class StepStudyScreen : AppScreen
         {
             g.FillEllipse(badgeFill, x, top, badge, badge);
         }
-        using (var numFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var numFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var numBrush = new SolidBrush(Color.FromArgb((int)(255 * alpha), Color.White)))
         using (var format = new StringFormat())
         {
@@ -631,9 +630,9 @@ public class StepStudyScreen : AppScreen
                 new RectangleF(x, top, badge, badge), format);
         }
 
-        using (var titleFont = new Font("Segoe UI Semibold", 14.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var titleFont = Fonts.FontAt(14.5f, FontStyle.Bold))
         using (var titleBrush = new SolidBrush(Color.FromArgb((int)(255 * alpha), AppColors.Title)))
-        using (var bodyFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(13.5f, FontStyle.Regular))
         using (var bodyBrush = new SolidBrush(Color.FromArgb((int)(235 * alpha), AppColors.Body)))
         {
             g.DrawString(title, titleFont, titleBrush, new PointF(textLeft, top + 2));

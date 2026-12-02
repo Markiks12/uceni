@@ -269,7 +269,7 @@ public sealed class DrawingPad
     {
         int longest = 0;
         string[] labels = ToolLabels();
-        using (var font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(10.5f, FontStyle.Bold))
         using (var bmp = new Bitmap(1, 1))
         using (var g = Graphics.FromImage(bmp))
         {
@@ -286,7 +286,7 @@ public sealed class DrawingPad
     {
         int longest = 0;
         string[] labels = ToolLabels();
-        using (var font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(10.5f, FontStyle.Bold))
         using (var bmp = new Bitmap(1, 1))
         using (var g = Graphics.FromImage(bmp))
         {
@@ -304,7 +304,7 @@ public sealed class DrawingPad
     /// <summary>Prekreslena cela plocha (pozadi, ctverecky, kresba, hlavicka, tlacitka).</summary>
     public void Paint(Graphics g, Rectangle pad, Color top, Color bottom)
     {
-        AppScreen.PaintCard(g, pad, 18f, Color.White, Color.FromArgb(220, 228, 246), 12);
+        AppScreen.PaintCard(g, pad, 18f, Theme.Card, Theme.CardBorder, 12);
 
         PaintGrid(g, pad, top);
 
@@ -341,7 +341,7 @@ public sealed class DrawingPad
         // Kdyz je plocha prazdna, ukaze se jemna napoveda uprostred.
         if (!HasInk)
         {
-            using (var hintFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var hintFont = Fonts.FontAt(13f, FontStyle.Regular))
             using (var hintBrush = new SolidBrush(Color.FromArgb(150, AppColors.Subtitle)))
             using (var format = new StringFormat())
             {
@@ -433,8 +433,8 @@ public sealed class DrawingPad
         bool hoverUndo = IsHover(UndoRect(pad));
 
         // Popisek plochy.
-        using (var headFont = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var headBrush = new SolidBrush(Color.FromArgb(70, 92, 128)))
+        using (var headFont = Fonts.FontAt(13f, FontStyle.Bold))
+        using (var headBrush = new SolidBrush(AppColors.Subtitle))
         {
             string title = (_expanded || _largeMode) ? "M\u00EDsto na kreslen\u00ED - cel\u00E1 obrazovka" : "M\u00EDsto na kreslen\u00ED";
             g.DrawString(title, headFont, headBrush, new PointF(pad.X + 16, pad.Y + 14));
@@ -444,9 +444,9 @@ public sealed class DrawingPad
         // nema smysl (uz je velke), takze se neukazuje a zustane jen Zpet a Smazat.
         if (!_largeMode)
         {
-            PaintSmallButton(g, ExpandRect(pad), _expanded ? "\u2193" : "\u2191", hoverExpand, Color.FromArgb(70, 92, 128));
+            PaintSmallButton(g, ExpandRect(pad), _expanded ? "\u2193" : "\u2191", hoverExpand, AppColors.Subtitle);
         }
-        PaintSmallButton(g, UndoRect(pad), "Zp\u011Bt", hoverUndo, Color.FromArgb(70, 92, 128));
+        PaintSmallButton(g, UndoRect(pad), "Zp\u011Bt", hoverUndo, AppColors.Subtitle);
         PaintSmallButton(g, ClearRect(pad), "Smazat", _hoverClear, AppColors.Wrong);
 
         // Paleta barev.
@@ -469,7 +469,7 @@ public sealed class DrawingPad
                     g.DrawPath(outer, outerPath);
                 }
             }
-            using (var ring = new Pen(chosen ? Color.White : Color.FromArgb(210, 218, 236), chosen ? 2.0f : 1.2f))
+            using (var ring = new Pen(chosen ? Color.White : Theme.Outline, chosen ? 2.0f : 1.2f))
             using (var path = StartForm.RoundedRect(colors[i], 6f))
             {
                 g.DrawPath(ring, path);
@@ -482,8 +482,8 @@ public sealed class DrawingPad
         {
             bool chosen = i == _widthIndex;
             bool hover = IsHover(widths[i]);
-            using (var fill = new SolidBrush(chosen ? Color.FromArgb(232, 238, 252) : (hover ? Color.FromArgb(244, 247, 253) : Color.FromArgb(248, 249, 252))))
-            using (var border = new Pen(chosen ? accent : Color.FromArgb(226, 231, 242), chosen ? 1.6f : 1.2f))
+            using (var fill = new SolidBrush(chosen ? Theme.AccentSoft : (hover ? Theme.SoftHover : Theme.Soft)))
+            using (var border = new Pen(chosen ? accent : Theme.Line, chosen ? 1.6f : 1.2f))
             using (var path = StartForm.RoundedRect(widths[i], 8f))
             {
                 g.FillPath(fill, path);
@@ -506,8 +506,8 @@ public sealed class DrawingPad
         {
             bool chosen = i == _tool;
             bool hover = IsHover(tools[i]);
-            using (var fill = new SolidBrush(chosen ? Color.FromArgb(232, 238, 252) : (hover ? Color.FromArgb(244, 247, 253) : Color.FromArgb(248, 249, 252))))
-            using (var border = new Pen(chosen ? accent : Color.FromArgb(226, 231, 242), chosen ? 1.6f : 1.2f))
+            using (var fill = new SolidBrush(chosen ? Theme.AccentSoft : (hover ? Theme.SoftHover : Theme.Soft)))
+            using (var border = new Pen(chosen ? accent : Theme.Line, chosen ? 1.6f : 1.2f))
             using (var path = StartForm.RoundedRect(tools[i], 9f))
             {
                 g.FillPath(fill, path);
@@ -519,8 +519,8 @@ public sealed class DrawingPad
                 continue;
             }
             PaintToolIcon(g, tools[i], i, chosen, false);
-            using (var font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var brush = new SolidBrush(chosen ? accent : Color.FromArgb(82, 98, 128)))
+            using (var font = Fonts.FontAt(10.5f, FontStyle.Bold))
+            using (var brush = new SolidBrush(chosen ? accent : AppColors.Body))
             using (var format = new StringFormat())
             {
                 format.Alignment = StringAlignment.Near;
@@ -542,7 +542,7 @@ public sealed class DrawingPad
     {
         int cx = centered ? rect.X + rect.Width / 2 : rect.X + 12;
         int cy = rect.Y + rect.Height / 2 + 1;
-        Color color = chosen ? Color.FromArgb(64, 96, 160) : Color.FromArgb(150, 168, 200);
+        Color color = chosen ? Theme.Tune(AppColors.AccentBottom) : Theme.Subtitle;
         using (var pen = new Pen(color, 1.9f))
         {
             pen.StartCap = LineCap.Round;
@@ -572,14 +572,14 @@ public sealed class DrawingPad
 
     private static void PaintSmallButton(Graphics g, Rectangle rect, string text, bool hover, Color textColor)
     {
-        using (var fill = new SolidBrush(hover ? Color.FromArgb(244, 247, 253) : Color.FromArgb(248, 249, 252)))
-        using (var border = new Pen(Color.FromArgb(226, 231, 242), 1.2f))
+        using (var fill = new SolidBrush(hover ? Theme.SoftHover : Theme.Soft))
+        using (var border = new Pen(Theme.Line, 1.2f))
         using (var path = StartForm.RoundedRect(rect, rect.Height / 2f))
         {
             g.FillPath(fill, path);
             g.DrawPath(border, path);
         }
-        using (var font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(12f, FontStyle.Bold))
         using (var brush = new SolidBrush(textColor))
         using (var format = new StringFormat())
         {

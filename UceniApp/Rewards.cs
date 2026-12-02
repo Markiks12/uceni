@@ -191,6 +191,12 @@ public static class RewardSystem
     }
 
     /// <summary>Novy test - serie se pocita od zacatku.</summary>
+    /// <summary>Body za odpovedi a dokoncene testy.</summary>
+    public static int Points
+    {
+        get { return TotalPoints; }
+    }
+
     public static void ResetStreak()
     {
         Streak = 0;
@@ -285,11 +291,11 @@ public static class StarPainter
             }
             else
             {
-                using (var brush = new SolidBrush(Color.FromArgb(238, 242, 250)))
+                using (var brush = new SolidBrush(Theme.Track))
                 {
                     g.FillPath(brush, path);
                 }
-                using (var edge = new Pen(Color.FromArgb(214, 223, 240), 1.2f))
+                using (var edge = new Pen(Theme.Outline, 1.2f))
                 {
                     g.DrawPath(edge, path);
                 }

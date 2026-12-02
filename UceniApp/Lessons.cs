@@ -105,6 +105,16 @@ public static class LessonCatalog
             {
                 _topics[t.Title] = t;
             }
+            LessonTopic[] history = HistoryTopics();
+            foreach (LessonTopic t in history)
+            {
+                _topics[t.Title] = t;
+            }
+            LessonTopic[] geography = GeographyTopics();
+            foreach (LessonTopic t in geography)
+            {
+                _topics[t.Title] = t;
+            }
         }
         LessonTopic found;
         return _topics.TryGetValue(title, out found) ? found : null;
@@ -175,6 +185,38 @@ public static class LessonCatalog
             PhysicsLessons.Vlneni(),
             PhysicsLessons.Optika(),
             PhysicsLessons.Astronomie(),
+        };
+    }
+
+    public static LessonTopic[] HistoryTopics()
+    {
+        return new LessonTopic[]
+        {
+            HistoryLessons.Pravek(),
+            HistoryLessons.Starovek(),
+            HistoryLessons.Stredovek(),
+            HistoryLessons.Novovek(),
+            HistoryLessons.PrvniValka(),
+            HistoryLessons.DruhaValka(),
+            HistoryLessons.StudenaValka(),
+            HistoryLessons.Cesko(),
+            HistoryLessons.Kultura(),
+        };
+    }
+
+    public static LessonTopic[] GeographyTopics()
+    {
+        return new LessonTopic[]
+        {
+            GeographyLessons.Planeta(),
+            GeographyLessons.Mapy(),
+            GeographyLessons.Atmosfera(),
+            GeographyLessons.Hydrosfera(),
+            GeographyLessons.Litosfera(),
+            GeographyLessons.Biosfera(),
+            GeographyLessons.Svetadily(),
+            GeographyLessons.Cesko(),
+            GeographyLessons.Hospodarstvi(),
         };
     }
 }
@@ -591,10 +633,8 @@ public class LessonInfoScreen : AppScreen
 
     // ---- kresleni -------------------------------------------------------
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintContent(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
@@ -639,9 +679,9 @@ public class LessonInfoScreen : AppScreen
                 titleSize = 14f;
                 bodySize = 12.5f;
             }
-            using (var titleFont = new Font("Segoe UI Semibold", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var titleFont = Fonts.FontAt(titleSize, FontStyle.Bold))
             using (var titleBrush = new SolidBrush(AppColors.Title))
-            using (var bodyFont = new Font("Segoe UI", bodySize, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var bodyFont = Fonts.FontAt(bodySize, FontStyle.Regular))
             using (var bodyBrush = new SolidBrush(AppColors.Body))
             {
                 string title = TileGridScreen.WrapTextSafe(g, _topic.RuleTitles[i], titleFont, card.Width - 32);
@@ -678,11 +718,11 @@ public class LessonInfoScreen : AppScreen
         {
             g.FillPath(fill, path);
         }
-        using (var badge = new SolidBrush(_topic.Bottom))
+        using (var badge = new SolidBrush(Theme.Tune(_topic.Bottom)))
         {
             g.FillEllipse(badge, new Rectangle(tip.X + 16, tip.Y + (tip.Height - 20) / 2, 20, 20));
         }
-        using (var markFont = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var markFont = Fonts.FontAt(13f, FontStyle.Bold))
         using (var markBrush = new SolidBrush(Color.White))
         using (var format = new StringFormat())
         {
@@ -690,7 +730,7 @@ public class LessonInfoScreen : AppScreen
             format.LineAlignment = StringAlignment.Center;
             g.DrawString("!", markFont, markBrush, new RectangleF(tip.X + 16, tip.Y + (tip.Height - 20) / 2, 20, 20), format);
         }
-        using (var tipFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var tipFont = Fonts.FontAt(13.5f, FontStyle.Regular))
         using (var tipBrush = new SolidBrush(AppColors.Body))
         using (var textFormat = new StringFormat())
         {
@@ -707,9 +747,9 @@ public class LessonInfoScreen : AppScreen
     {
         Rectangle[] counts = CountButtonRects(Width);
         int[] values = CountChoices();
-        using (var labelFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var labelFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var labelBrush = new SolidBrush(AppColors.Subtitle))
-        using (var numFont = new Font("Segoe UI Semibold", 15f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var numFont = Fonts.FontAt(15f, FontStyle.Bold))
         {
             string label = "Po\u010Det ot\u00E1zek v testu";
             float labelWidth = g.MeasureString(label, labelFont).Width;
@@ -721,8 +761,8 @@ public class LessonInfoScreen : AppScreen
             int trackWidth = labelRoom + TotalOfCounts() + 20;
             var track = new Rectangle(gridLeft, counts[0].Top - 7, trackWidth, counts[0].Height + 14);
             float labelX = gridLeft + 24f;
-            using (var fill = new SolidBrush(Color.FromArgb(244, 247, 253)))
-            using (var border = new Pen(Color.FromArgb(228, 234, 246), 1f))
+            using (var fill = new SolidBrush(Theme.Soft))
+            using (var border = new Pen(Theme.Line, 1f))
             using (var path = StartForm.RoundedRect(track, track.Height / 2f))
             {
                 g.FillPath(fill, path);
@@ -748,8 +788,8 @@ public class LessonInfoScreen : AppScreen
                         }
                         else
                         {
-                            using (var fill = new SolidBrush(Color.White))
-                            using (var border = new Pen(Color.FromArgb(215, 224, 245), 1.2f))
+                            using (var fill = new SolidBrush(Theme.ButtonFill))
+                            using (var border = new Pen(Theme.ButtonBorder, 1.2f))
                             {
                                 g.FillPath(fill, path);
                                 g.DrawPath(border, path);
@@ -975,7 +1015,7 @@ public class LessonQuizScreen : AppScreen
         int width = Math.Min(Width - 140, 860);
         int height;
         using (var g = CreateGraphics())
-        using (var font = new Font("Segoe UI Semibold", 21f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(21f, FontStyle.Bold))
         {
             string wrapped = TileGridScreen.WrapText(g, _questions[_index].Prompt, font, width - 72);
             float lineHeight = font.GetHeight(g);
@@ -1256,10 +1296,8 @@ public class LessonQuizScreen : AppScreen
         _confettiStarted = true;
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintContent(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
@@ -1313,7 +1351,7 @@ public class LessonQuizScreen : AppScreen
         {
             g.FillEllipse(brush, badge);
         }
-        using (var starFont = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var starFont = Fonts.FontAt(16f, FontStyle.Bold))
         using (var starBrush = new SolidBrush(Color.FromArgb(alpha, 232, 142, 10)))
         using (var format = new StringFormat())
         {
@@ -1321,7 +1359,7 @@ public class LessonQuizScreen : AppScreen
             format.LineAlignment = StringAlignment.Center;
             g.DrawString("\u2605", starFont, starBrush, badge, format);
         }
-        using (var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(16f, FontStyle.Bold))
         using (var brush = new SolidBrush(Color.FromArgb(alpha, 120, 72, 10)))
         using (var format = new StringFormat())
         {
@@ -1339,7 +1377,7 @@ public class LessonQuizScreen : AppScreen
         var bar = new Rectangle((Width - width) / 2, Height - 54, width, 8);
         PaintProgressBar(g, bar, _questions.Length, _index, _answers, _topic.Top, _topic.Bottom);
 
-        using (var font = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(13f, FontStyle.Bold))
         using (var brush = new SolidBrush(AppColors.Subtitle))
         using (var format = new StringFormat())
         {
@@ -1362,9 +1400,9 @@ public class LessonQuizScreen : AppScreen
         PaintCard(g, anim, 22f, AppColors.Card, AppColors.CardBorder, 24);
 
         int x = anim.X + 32;
-        using (var tagFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var tagBrush = new SolidBrush(_topic.Bottom))
-        using (var promptFont = new Font("Segoe UI Semibold", 21f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var tagFont = Fonts.FontAt(14f, FontStyle.Bold))
+        using (var tagBrush = new SolidBrush(Theme.Tune(_topic.Bottom)))
+        using (var promptFont = Fonts.FontAt(21f, FontStyle.Bold))
         using (var promptBrush = new SolidBrush(AppColors.Title))
         {
             g.DrawString(_topic.Title, tagFont, tagBrush, new PointF(x, anim.Y + 20f));
@@ -1404,14 +1442,14 @@ public class LessonQuizScreen : AppScreen
         if (height < 48) return;
         var rect = new Rectangle(card.X, top, card.Width, height);
 
-        PaintCard(g, rect, 18f, AppColors.AccentSoft, Color.FromArgb(206, 220, 248), 10);
+        PaintCard(g, rect, 18f, AppColors.AccentSoft, Theme.Mix(AppColors.AccentSoft, Theme.Outline, 0.5f), 10);
 
         var icon = new Rectangle(rect.X + 22, rect.Y + 12, 28, 28);
         PaintBadge(g, icon, _topic.Bottom, "?", Color.White, 15f);
 
-        using (var headFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var headFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var headBrush = new SolidBrush(AppColors.Title))
-        using (var textFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var textFont = Fonts.FontAt(13f, FontStyle.Regular))
         using (var textBrush = new SolidBrush(AppColors.Body))
         {
             int x = icon.Right + 16;
@@ -1456,9 +1494,9 @@ public class LessonQuizScreen : AppScreen
         }
         else
         {
-            // Hover plynule micha bilou a jemnou modrou - zadny skok barev.
-            fill = Ease.Mix(Color.White, Color.FromArgb(247, 250, 255), h);
-            border = Ease.Mix(Color.FromArgb(224, 231, 245), Color.FromArgb(120, 150, 235), h);
+            // Hover plynule micha bile (v tmavem rezimu tmave) a jemnou modrou - zadny skok barev.
+            fill = Ease.Mix(Theme.ButtonFill, Theme.ButtonFillHover, h);
+            border = Ease.Mix(Theme.ButtonBorder, Theme.ButtonBorderHover, h);
             text = AppColors.Title;
         }
 
@@ -1470,7 +1508,7 @@ public class LessonQuizScreen : AppScreen
             int stripeWidth = Math.Max(1, (int)(4f * h));
             var stripe = new Rectangle(rect.X + 1, rect.Y + 10, stripeWidth, rect.Height - 20);
             using (var path = StartForm.RoundedRect(stripe, 2f))
-            using (var brush = new SolidBrush(_topic.Top))
+            using (var brush = new SolidBrush(Theme.Tune(_topic.Top)))
             {
                 g.FillPath(brush, path);
             }
@@ -1478,8 +1516,8 @@ public class LessonQuizScreen : AppScreen
 
         var letter = new Rectangle(rect.X + 16, rect.Y + (rect.Height - 34) / 2, 34, 34);
         using (var letterFill = new SolidBrush(reveal && correct ? AppColors.Correct : (reveal && chosen ? AppColors.Wrong : AppColors.AccentSoft)))
-        using (var letterText = new SolidBrush(reveal && (correct || chosen) ? Color.White : _topic.Bottom))
-        using (var letterFont = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var letterText = new SolidBrush(reveal && (correct || chosen) ? Color.White : Theme.Tune(_topic.Bottom)))
+        using (var letterFont = Fonts.FontAt(16f, FontStyle.Bold))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Center;
@@ -1488,7 +1526,7 @@ public class LessonQuizScreen : AppScreen
             g.DrawString(((char)('A' + index)).ToString(), letterFont, letterText, letter, format);
         }
 
-        using (var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(16f, FontStyle.Bold))
         using (var textBrush = new SolidBrush(text))
         using (var format = new StringFormat())
         {
@@ -1523,9 +1561,9 @@ public class LessonQuizScreen : AppScreen
 
         int x = icon.Right + 16;
         int textWidthFinal = rect.Right - x - 24;
-        using (var headFont = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var headFont = Fonts.FontAt(16f, FontStyle.Bold))
         using (var headBrush = new SolidBrush(ok ? AppColors.Correct : AppColors.Wrong))
-        using (var bodyFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(14f, FontStyle.Regular))
         using (var bodyBrush = new SolidBrush(AppColors.Body))
         {
             string title = ok
@@ -1540,7 +1578,7 @@ public class LessonQuizScreen : AppScreen
                 int chosen = _answers[_index];
                 if (chosen >= 0 && chosen < q.Options.Length)
                 {
-                    using (var chosenFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (var chosenFont = Fonts.FontAt(13.5f, FontStyle.Regular))
                     using (var chosenBrush = new SolidBrush(AppColors.Wrong))
                     {
                         string chosenText = "Tv\u00E1 odpov\u011B\u010F: " + q.Options[chosen];
@@ -1552,7 +1590,7 @@ public class LessonQuizScreen : AppScreen
             }
 
             // Kratke "Proc:" uvozi vysvetleni, aby bylo jasne, ze jde o duvod, ne jen odpoved.
-            using (var whyFont = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var whyFont = Fonts.FontAt(13.5f, FontStyle.Bold))
             using (var whyBrush = new SolidBrush(AppColors.Body))
             {
                 g.DrawString("Pro\u010D:", whyFont, whyBrush, new PointF(x, rect.Y + bodyTop));
@@ -1567,7 +1605,7 @@ public class LessonQuizScreen : AppScreen
 
             float correctY = rect.Y + bodyTop + lineHeight * lines + 14f;
             string correct = "Spr\u00E1vn\u011B: " + q.Options[q.Correct];
-            using (var correctFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var correctFont = Fonts.FontAt(14f, FontStyle.Bold))
             using (var correctBrush = new SolidBrush(AppColors.Correct))
             {
                 g.DrawString(correct, correctFont, correctBrush,
@@ -1608,7 +1646,7 @@ public class LessonQuizScreen : AppScreen
         float slide = (1f - _feedbackIntro) * 10f;
         int panelHeight;
         using (var g = CreateGraphics())
-        using (var bodyFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(14f, FontStyle.Regular))
         {
             int textWidth = width - 80;
             string wrapped = TileGridScreen.WrapText(g, q.Explain, bodyFont, textWidth);
@@ -1662,7 +1700,7 @@ public class LessonQuizScreen : AppScreen
             }
         }
 
-        using (var bigFont = new Font("Segoe UI Semibold", 36f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var bigFont = Fonts.FontAt(36f, FontStyle.Bold))
         using (var bigBrush = new SolidBrush(AppColors.Title))
         using (var format = new StringFormat())
         {
@@ -1670,7 +1708,7 @@ public class LessonQuizScreen : AppScreen
             format.LineAlignment = StringAlignment.Center;
             g.DrawString((int)Math.Round(accuracy * 100) + "%", bigFont, bigBrush,
                 new RectangleF(centerX - 70, centerY - 28, 140, 38f), format);
-            using (var smallFont = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var smallFont = Fonts.FontAt(12f, FontStyle.Regular))
             using (var smallBrush = new SolidBrush(AppColors.Subtitle))
             {
                 g.DrawString("p\u0159esnost", smallFont, smallBrush, new RectangleF(centerX - 70, centerY + 8, 140, 20f), format);
@@ -1679,9 +1717,9 @@ public class LessonQuizScreen : AppScreen
 
         int textX = ring.Right + 34;
         int textWidth = card.Right - textX - 34;
-        using (var headFont = new Font("Segoe UI Semibold", 22f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var headFont = Fonts.FontAt(22f, FontStyle.Bold))
         using (var headBrush = new SolidBrush(AppColors.Title))
-        using (var textFont = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var textFont = Fonts.FontAt(15f, FontStyle.Regular))
         using (var textBrush = new SolidBrush(AppColors.Body))
         {
             g.DrawString(correct + " z " + _questions.Length + " spr\u00E1vn\u011B", headFont, headBrush,
@@ -1691,8 +1729,8 @@ public class LessonQuizScreen : AppScreen
             g.DrawString(wrapped, textFont, textBrush, new RectangleF(textX, ring.Y + 56, textWidth, 90f));
 
             // Skore a nejlepsi serie - na stejne zarovnane ose jako text vys vys.
-            using (var scoreFont = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var scoreBrush = new SolidBrush(_topic.Bottom))
+            using (var scoreFont = Fonts.FontAt(13f, FontStyle.Bold))
+            using (var scoreBrush = new SolidBrush(Theme.Tune(_topic.Bottom)))
             {
                 string score = "Body celkem: " + RewardSystem.TotalPoints;
                 string best = "Nejdel\u0161\u00ED \u0159ada: " + RewardSystem.BestStreak;
@@ -1707,7 +1745,7 @@ public class LessonQuizScreen : AppScreen
         var band = new Rectangle(card.X + 40, bandY, bandWidth, 14);
         int wrong = _questions.Length - correct;
         using (var path = StartForm.RoundedRect(band, 8f))
-        using (var background = new SolidBrush(Color.FromArgb(236, 241, 250)))
+        using (var background = new SolidBrush(Theme.Track))
         {
             g.FillPath(background, path);
         }
@@ -1739,11 +1777,11 @@ public class LessonQuizScreen : AppScreen
     private void PaintReview(Graphics g, Rectangle card, int top)
     {
         var panel = new Rectangle(card.X + 22, top, card.Width - 44, Math.Max(60, card.Bottom - top - 26));
-        PaintCard(g, panel, 18f, Color.FromArgb(250, 251, 254), Color.FromArgb(234, 239, 250), 10);
+        PaintCard(g, panel, 18f, Theme.Panel, Theme.CardBorder, 10);
 
         int x = panel.X + 20;
         int headerY = panel.Y + 14;
-        using (var labelFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var labelFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var labelBrush = new SolidBrush(AppColors.Title))
         {
             g.DrawString("P\u0159ehled ot\u00E1zek", labelFont, labelBrush, new PointF(x, headerY));
@@ -1754,11 +1792,11 @@ public class LessonQuizScreen : AppScreen
         int rows = _questions.Length;
         int rowHeight = Math.Max(14, Math.Min(26, available / Math.Max(rows, 1)));
 
-        using (var numFont = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var numFont = Fonts.FontAt(12f, FontStyle.Regular))
         using (var okBrush = new SolidBrush(AppColors.Correct))
         using (var badBrush = new SolidBrush(AppColors.Wrong))
         using (var textBrush = new SolidBrush(AppColors.Body))
-        using (var divider = new Pen(Color.FromArgb(238, 241, 248), 1f))
+        using (var divider = new Pen(Theme.Line, 1f))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Near;

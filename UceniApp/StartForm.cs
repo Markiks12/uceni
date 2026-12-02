@@ -17,13 +17,11 @@ using System.Data;
 /// </summary>
 public class StartForm : Form
 {
-    private static readonly Color WindowTop = Color.FromArgb(118, 162, 255);
-    private static readonly Color WindowBottom = Color.FromArgb(72, 116, 232);
-
     // Historie obrazovek pro tlacitko Zpet (ulozena jako nazvy obrazovek).
     private readonly List<string> _stack = new List<string>();
     private AppScreen _screen;           // obrazovka, ktera je prave videt
     private bool _navigating;            // ochrana proti dvojimu kliknuti pri prepnuti
+    private ThemeSettingsOverlay _settings; // otevreny panel nastaveni (jinak null)
 
     /// <summary>Kolik otazek si uzivatel zvolil (0 = jeste nezvolil).</summary>
     public static int ChosenQuestionCount = 0;
@@ -34,7 +32,7 @@ public class StartForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1080, 760);
         MinimumSize = new Size(760, 600);
-        BackColor = Color.FromArgb(236, 242, 255);
+        BackColor = Theme.BackgroundTop;
         DoubleBuffered = true;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -91,6 +89,7 @@ public class StartForm : Form
                 screen.Dock = DockStyle.Fill;
                 Controls.Add(screen);
                 screen.ShowInWindow(this, showBack);
+                screen.SetSettingsPanel(_settings);
             }
             ResumeLayout(true);
             Invalidate(true);
@@ -138,6 +137,8 @@ public class StartForm : Form
         if (screen is ChemistryTopicsForm) return "chemie";
         if (screen is MathTopicsForm) return "matika";
         if (screen is PhysicsTopicsForm) return "fyzika";
+        if (screen is HistoryTopicsForm) return "dejepis";
+        if (screen is GeographyTopicsForm) return "zemepis";
         if (screen is SlovesneTridyScreen) return "tridy";
         if (screen is PravopisInfoScreen) return "pravopis";
         if (screen is PravopisQuizScreen) return "pravopis-test";
@@ -158,6 +159,68 @@ public class StartForm : Form
         Swap(screen);
     }
 
+    /// <summary>
+    /// Po zmene vzhledu (svetly/tmavy rezim, velikost pisma) prekresli okno
+    /// i vsechny obrazovky, ktere v nem jsou.
+    /// </summary>
+    public void RefreshTheme()
+    {
+        BackColor = Theme.BackgroundTop;
+        Invalidate(true);
+        Update();
+        foreach (Control c in Controls)
+        {
+            if (c != null && !c.IsDisposed && !(c is ThemeSettingsOverlay))
+            {
+                c.Invalidate(true);
+            }
+        }
+    }
+
+    /// <summary>Je otevrene nastaveni? Panel si okno zapamatuje pri otevreni.</summary>
+    public bool SettingsOpen
+    {
+        get { return _settings != null && !_settings.IsDisposed; }
+    }
+
+    /// <summary>Panel nastaveni se zaregistruje do okna (a pri zavreni odregistruje).</summary>
+    public void RegisterSettings(ThemeSettingsOverlay overlay)
+    {
+        _settings = overlay;
+        if (_screen != null)
+        {
+            _screen.SetSettingsPanel(overlay);
+        }
+    }
+
+    /// <summary>Zapise obrazovce, jestli je otevrene nastaveni - obrazovky pak neprijimaji kliknuti.</summary>
+    public void MarkSettingsShown(bool shown)
+    {
+        if (_screen != null)
+        {
+            _screen.SetSettingsShown(shown);
+            if (!shown)
+            {
+                _screen.SetSettingsPanel(null);
+            }
+        }
+    }
+
+    /// <summary>Otevre panel nastaveni nad aktualni obrazovkou.</summary>
+    public bool OpenSettings()
+    {
+        return ThemeSettingsOverlay.OpenIn(this);
+    }
+
+    /// <summary>Zavre panel nastaveni.</summary>
+    public bool CloseSettings()
+    {
+        ThemeSettingsOverlay overlay = _settings;
+        if (overlay == null || overlay.IsDisposed) return false;
+        overlay.ClosePanel();
+        return true;
+    }
+
     /// <summary>Vytvori obrazovku podle nazvu (pro tlacitko Zpet).</summary>
     private static AppScreen CreateScreen(string name)
     {
@@ -165,6 +228,8 @@ public class StartForm : Form
         if (name == "chemie") return new ChemistryTopicsForm();
         if (name == "matika") return new MathTopicsForm();
         if (name == "fyzika") return new PhysicsTopicsForm();
+        if (name == "dejepis") return new HistoryTopicsForm();
+        if (name == "zemepis") return new GeographyTopicsForm();
         if (name == "tridy") return new SlovesneTridyScreen();
         if (name == "pravopis") return new PravopisInfoScreen();
         if (name == "pravopis-test") return new PravopisQuizScreen();
@@ -178,6 +243,7 @@ public class StartForm : Form
             LessonTopic topic = LessonCatalog.Find(name.Substring(5));
             if (topic != null) return new LessonQuizScreen(topic);
         }
+        if (name == "start") return new StartScreen();
         if ((name != null && name.StartsWith("study:", StringComparison.Ordinal)) ||
             (name != null && name.StartsWith("step:", StringComparison.Ordinal)))
         {
@@ -203,11 +269,76 @@ public class StartForm : Form
         }
     }
 
+    // Panel nastaveni je kresleny obrazovkou, proto mys obsluhuje okno a predava ji panelu.
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        ThemeSettingsOverlay overlay = _settings;
+        if (overlay != null && !overlay.IsDisposed)
+        {
+            bool inside = ClientRectangle.Contains(e.Location);
+            overlay.MouseAt(e.Location, inside);
+            Cursor = inside && overlay.HitClickableAt(e.Location) ? Cursors.Hand : Cursors.Default;
+        }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        ThemeSettingsOverlay overlay = _settings;
+        if (overlay != null && !overlay.IsDisposed)
+        {
+            overlay.MouseAt(Point.Empty, false);
+            Cursor = Cursors.Default;
+        }
+    }
+
+    // Obrazovka dostava kliknuti jen tehdy, kdyz panel nastaveni neni otevreny.
+    // Otevreny panel je nad ni, proto klik zpracuje okno primo.
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        ThemeSettingsOverlay overlay = _settings;
+        if (overlay != null && !overlay.IsDisposed)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                overlay.ClickAt(e.Location);
+            }
+            return;
+        }
+        base.OnMouseUp(e);
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == (Keys.Alt | Keys.Left))
         {
             GoBack();
+            return true;
+        }
+        // Ctrl+, otevre (nebo zavre) nastaveni jako v jinych aplikacich.
+        if (keyData == (Keys.Control | Keys.Oemcomma) || keyData == (Keys.Control | Keys.Decimal))
+        {
+            if (SettingsOpen)
+            {
+                CloseSettings();
+            }
+            else
+            {
+                OpenSettings();
+            }
+            return true;
+        }
+        if (keyData == (Keys.Control | Keys.K))
+        {
+            if (SettingsOpen)
+            {
+                CloseSettings();
+            }
+            else
+            {
+                OpenSettings();
+            }
             return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
@@ -216,7 +347,7 @@ public class StartForm : Form
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         using (var brush = new LinearGradientBrush(
-            ClientRectangle, WindowTop, WindowBottom, LinearGradientMode.Vertical))
+            ClientRectangle, Theme.WindowTop, Theme.WindowBottom, LinearGradientMode.Vertical))
         {
             e.Graphics.FillRectangle(brush, ClientRectangle);
         }
@@ -245,33 +376,45 @@ public class StartForm : Form
         p.CloseFigure();
         return p;
     }
+
+    /// <summary>
+    /// Vzdalenost bodu od stredu plochy - pomocna pro kresleni kulateho okna.
+    /// </summary>
+    private static double Distance(PointF p)
+    {
+        return Math.Sqrt(p.X * p.X + p.Y * p.Y);
+    }
 }
 
 /// <summary>Barvy, ktere pouzivaji vsechny obrazovky.</summary>
 public static class AppColors
 {
-    public static readonly Color BackgroundTop = Color.FromArgb(250, 251, 255);
-    public static readonly Color BackgroundBottom = Color.FromArgb(232, 238, 252);
+    public static Color BackgroundTop { get { return Theme.BackgroundTop; } }
+    public static Color BackgroundBottom { get { return Theme.BackgroundBottom; } }
     public static readonly Color AccentTop = Color.FromArgb(118, 162, 255);
     public static readonly Color AccentBottom = Color.FromArgb(70, 116, 236);
-    public static readonly Color AccentSoft = Color.FromArgb(238, 244, 255);
-    public static readonly Color Card = Color.White;
-    public static readonly Color CardBorder = Color.FromArgb(226, 232, 245);
-    public static readonly Color Title = Color.FromArgb(30, 44, 88);
-    public static readonly Color Subtitle = Color.FromArgb(104, 118, 158);
-    public static readonly Color Body = Color.FromArgb(74, 88, 128);
+    public static Color AccentSoft { get { return Theme.AccentSoft; } }
+    public static Color Card { get { return Theme.Card; } }
+    public static Color CardBorder { get { return Theme.CardBorder; } }
+    public static Color Title { get { return Theme.Title; } }
+    public static Color Subtitle { get { return Theme.Subtitle; } }
+    public static Color Body { get { return Theme.Body; } }
     public static readonly Color GreenTop = Color.FromArgb(86, 214, 158);
     public static readonly Color GreenBottom = Color.FromArgb(28, 168, 113);
     public static readonly Color OrangeTop = Color.FromArgb(255, 190, 96);
     public static readonly Color OrangeBottom = Color.FromArgb(236, 143, 40);
     public static readonly Color VioletTop = Color.FromArgb(164, 140, 250);
     public static readonly Color VioletBottom = Color.FromArgb(112, 80, 214);
+    public static readonly Color RoseTop = Color.FromArgb(250, 150, 190);
+    public static readonly Color RoseBottom = Color.FromArgb(214, 70, 140);
+    public static readonly Color TurquoiseTop = Color.FromArgb(100, 210, 220);
+    public static readonly Color TurquoiseBottom = Color.FromArgb(30, 148, 178);
     public static readonly Color Correct = Color.FromArgb(22, 150, 98);
     public static readonly Color Wrong = Color.FromArgb(214, 70, 86);
-    public static readonly Color CorrectSoft = Color.FromArgb(230, 247, 238);
-    public static readonly Color WrongSoft = Color.FromArgb(253, 236, 239);
-    public static readonly Color SoftHover = Color.FromArgb(242, 246, 255);
-    public static readonly Color Shadow = Color.FromArgb(18, 32, 64, 130);
+    public static Color CorrectSoft { get { return Theme.CorrectSoft; } }
+    public static Color WrongSoft { get { return Theme.WrongSoft; } }
+    public static Color SoftHover { get { return Theme.SoftHover; } }
+    public static Color Shadow { get { return Theme.Shadow; } }
 }
 
 /// <summary>
@@ -331,9 +474,29 @@ public static class Ease
 /// </summary>
 public abstract class AppScreen : Control
 {
+    // Rychle a bezpecne zjisteni otevreneho panelu nastaveni. Sesity ovladacich
+    // prvku okna se v PowerShellu nemaji prochazet - zacyklily by se a spadly.
+    private bool _settingsShown;
+    private ThemeSettingsOverlay _panelOverlay;
+
+    /// <summary>Okno si sem zapise otevreny panel nastaveni (nebo null, kdyz neni).</summary>
+    public void SetSettingsPanel(ThemeSettingsOverlay overlay)
+    {
+        _panelOverlay = overlay;
+        _settingsShown = overlay != null && !overlay.IsDisposed;
+    }
+
+    /// <summary>Okno si sem zapise, jestli je otevrene nastaveni (nebo null, kdyz neni).</summary>
+    public void SetSettingsShown(bool shown)
+    {
+        _settingsShown = shown;
+    }
+
     // Plynule hodnoty pro vsechny "jede se pres to mysi" efekty (0 = klid, 1 = plny efekt).
     private bool _backHover;
     private float _backGlow;
+    private bool _settingsHover;
+    private float _settingsGlow;
 
     /// <summary>Tlacitko Zpet ma plynule rozsviceni i stin misto skoku.</summary>
     protected float BackGlow
@@ -342,6 +505,7 @@ public abstract class AppScreen : Control
     }
 
     protected bool BackVisible;      // tlacitko je na obrazovce videt
+    private StartForm _host;         // okno, ve kterem obrazovka je (nastavi ShowInWindow)
 
     protected AppScreen()
     {
@@ -355,18 +519,14 @@ public abstract class AppScreen : Control
     {
         get
         {
-            Control parent = Parent;
-            while (parent != null && !(parent is StartForm))
-            {
-                parent = parent.Parent;
-            }
-            return parent as StartForm;
+            return _host;
         }
     }
 
     /// <summary>Okno, ve kterem obrazovka je (nastavi se pri vlozeni do okna).</summary>
     public void ShowInWindow(StartForm host, bool showBackButton)
     {
+        _host = host;
         BackVisible = showBackButton;
         OnShownInWindow();
     }
@@ -398,10 +558,25 @@ public abstract class AppScreen : Control
 
     public static readonly Rectangle BackRect = new Rectangle(18, 18, 128, 44);
 
+    /// <summary>Tlacitko nastaveni (ozubene kolecko) vpravo nahore - je na kazde obrazovce.</summary>
+    public static readonly Rectangle SettingsRect = new Rectangle(0, 18, 44, 44);
+
+    /// <summary>Poloha tlacitka nastaveni podle sirky obrazovky.</summary>
+    public static Rectangle SettingsButtonRect(int width)
+    {
+        return new Rectangle(Math.Max(16, width - 26 - 44), 18, 44, 44);
+    }
+
     /// <summary>Tlacitko Zpet se kresli i prijima kliknuti jen kdyz ho obrazovka ma.</summary>
     protected bool BackShown
     {
         get { return BackVisible && Host != null; }
+    }
+
+    /// <summary>Je otevrene nastaveni? Obrazovka pak kresli jen sebe (nastaveni je zvedeno nad ni).</summary>
+    protected bool SettingsOverlayOpen
+    {
+        get { return SettingsOpen; }
     }
 
     protected abstract string HeaderTitle { get; }
@@ -433,19 +608,146 @@ public abstract class AppScreen : Control
         {
             PaintBackButton(g);
         }
+        if (!SettingsOpen)
+        {
+            PaintSettingsButton(g, SettingsButtonRect(Width));
+        }
         PaintHeader(g);
+    }
+
+    /// <summary>
+    /// Kresleni obrazovky vcetne panelu nastaveni. Panel se kresli az po obsahu
+    /// obrazovky, takze je vzdy nad nim (snimek okna ho taky zachyti).
+    /// </summary>
+    public static void PaintComplete(AppScreen screen, Graphics g, Rectangle bounds)
+    {
+        var args = new PaintEventArgs(g, bounds);
+        screen.OnPaintBackground(args);
+        screen.OnPaint(args);
+        // Obrazovky, ktere si obsah kresli samy (napr. uvodni obrazovka s kartami).
+        screen.OnPaintContent(g);
+        ThemeSettingsOverlay overlay = screen.Overlay;
+        if (overlay != null)
+        {
+            overlay.PaintOnto(g, bounds);
+        }
+    }
+
+    /// <summary>Obsah obrazovky kresleny nad hlavickou (volitelne).</summary>
+    protected virtual void OnPaintContent(Graphics g)
+    {
+    }
+
+    /// <summary>Kresleni panelu nastaveni pres obrazovku (s pruhlednym pozadim).</summary>
+    public void PaintOverlayOnto(Graphics g, Rectangle bounds)
+    {
+        ThemeSettingsOverlay overlay = Overlay;
+        if (overlay != null)
+        {
+            overlay.PaintOnto(g, bounds);
+        }
+    }
+
+    internal ThemeSettingsOverlay Overlay
+    {
+        get { return _panelOverlay; }
     }
 
     protected virtual void PaintHeader(Graphics g)
     {
-        using (var titleFont = new Font("Segoe UI Semibold", 28f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var subFont = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
+        // Hlavicka se nikdy nesmi vlezt do tlacitka nastaveni vpravo nahore.
+        float maxTitle = Math.Max(160f, Width - SettingsButtonRect(Width).Left - 60);
+        using (var titleFont = Fonts.Bold(28f))
+        using (var subFont = Fonts.Regular(15f))
         using (var titleBrush = new SolidBrush(AppColors.Title))
         using (var subBrush = new SolidBrush(AppColors.Subtitle))
         {
-            g.DrawString(HeaderTitle, titleFont, titleBrush, new PointF(42f, 74f));
-            g.DrawString(HeaderSubtitle, subFont, subBrush, new PointF(42f, 112f));
+            string title = TileGridScreen.WrapText(g, HeaderTitle, titleFont, maxTitle);
+            string[] titleLines = title.Split('\n');
+            float lineHeight = titleFont.GetHeight(g);
+            // Dlouhy nazev obrazovky se vejde na dva radky, podtitulek se posune pod nej.
+            int shown = Math.Min(2, titleLines.Length);
+            string titleText = string.Join("\n", titleLines, 0, shown);
+            float titleHeight = lineHeight * shown;
+            float titleTop = shown == 1 ? 74f : 62f;
+            g.DrawString(titleText, titleFont, titleBrush, new RectangleF(42f, titleTop, maxTitle, titleHeight + 4f));
+            g.DrawString(HeaderSubtitle, subFont, subBrush,
+                new PointF(42f, titleTop + titleHeight - lineHeight + 38f));
         }
+    }
+
+    /// <summary>Klikatelne ozubene kolecko vpravo nahore - otevira nastaveni.</summary>
+    private void PaintSettingsButton(Graphics g, Rectangle rect)
+    {
+        float glow = _settingsGlow;
+        int shadowAlpha = (int)(18 + 10 * glow);
+        int borderAlpha = (int)(210 + 20 * glow);
+        using (var shadow = new SolidBrush(Color.FromArgb(shadowAlpha, AppColors.Shadow)))
+        using (var shadowPath = StartForm.RoundedRect(new Rectangle(rect.X, rect.Y + 3 + (int)(glow * 2f), rect.Width, rect.Height), 22f))
+        {
+            g.FillPath(shadow, shadowPath);
+        }
+        using (var fill = new SolidBrush(Ease.Mix(Theme.ButtonFill, Theme.ButtonFillHover, glow)))
+        using (var border = new Pen(Ease.Mix(Theme.ButtonBorder, Theme.ButtonBorderHover, glow), 1f))
+        using (var path = StartForm.RoundedRect(rect, 22f))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(border, path);
+        }
+        PaintGear(g, new RectangleF(rect.X + rect.Width / 2f - 11f, rect.Y + rect.Height / 2f - 11f, 22f, 22f),
+            Ease.Mix(AppColors.Subtitle, AppColors.AccentBottom, glow));
+    }
+
+    /// <summary>Jednoducha ozubena ikona - osm zoubku kolem kolecka.</summary>
+    public static void PaintGear(Graphics g, RectangleF r, Color color)
+    {
+        float cx = r.X + r.Width / 2f;
+        float cy = r.Y + r.Height / 2f;
+        float outer = r.Width * 0.48f;
+        float inner = r.Width * 0.36f;
+        float tooth = r.Width * 0.16f;
+        using (var brush = new SolidBrush(color))
+        using (var path = new GraphicsPath())
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = (float)(i * Math.PI / 4.0);
+                float x = cx + (float)Math.Cos(angle) * outer;
+                float y = cy + (float)Math.Sin(angle) * outer;
+                path.AddEllipse(x - tooth / 2f, y - tooth / 2f, tooth, tooth);
+            }
+            g.FillPath(brush, path);
+            g.FillEllipse(brush, cx - inner / 2f, cy - inner / 2f, inner, inner);
+        }
+        using (var hole = new SolidBrush(Theme.Card))
+        {
+            g.FillEllipse(hole, cx - r.Width * 0.11f, cy - r.Width * 0.11f, r.Width * 0.22f, r.Width * 0.22f);
+        }
+    }
+
+    // Panel nastaveni je kresleny obrazovkou, ne ovladacim prvkem v okne, protoze
+    // tak je vzdy nad obrazovkou a snimek okna ho zachyti i v testech.
+    // Zvyrazneni: tlacitko je videt vzdy; pri otevrenem nastaveni uz ne.
+    public static Rectangle VisibleSettingsRect(int width)
+    {
+        return SettingsButtonRect(width);
+    }
+
+    /// <summary>Poloha tlacitka Zpet - je stejna na vsech obrazovkach.</summary>
+    public static Rectangle BackButtonRect()
+    {
+        return BackRect;
+    }
+
+    /// <summary>Otevre nastaveni (nebo ho zavre, kdyz je otevrene) - zkratka pro obrazovky.</summary>
+    public void ToggleSettings()
+    {
+        ThemeSettingsOverlay.ToggleIn(Host);
+    }
+
+    public bool SettingsOpen
+    {
+        get { return _settingsShown; }
     }
 
     private void PaintBackButton(Graphics g)
@@ -459,10 +761,10 @@ public abstract class AppScreen : Control
         {
             g.FillPath(shadow, shadowPath);
         }
-        using (var fill = new SolidBrush(Color.White))
-        using (var border = new Pen(Color.FromArgb(borderAlpha, 214, 226, 246), 1f))
-        using (var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var arrowFont = new Font("Segoe UI", 17f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var fill = new SolidBrush(Ease.Mix(Theme.ButtonFill, Theme.ButtonFillHover, glow)))
+        using (var border = new Pen(Ease.Mix(Theme.ButtonBorder, Theme.ButtonBorderHover, glow), 1f))
+        using (var font = Fonts.Bold(16f))
+        using (var arrowFont = Fonts.Regular(17f))
         using (var textBrush = new SolidBrush(AppColors.AccentBottom))
         {
             using (var path = StartForm.RoundedRect(rect, 22f))
@@ -471,8 +773,8 @@ public abstract class AppScreen : Control
                 g.DrawPath(border, path);
             }
             float dx = glow * 1.5f;
-            g.DrawString("\u2190", arrowFont, textBrush, new PointF(32f + dx, 23f));
-            g.DrawString("Zp\u011Bt", font, textBrush, new PointF(60f + dx, 24f));
+            g.DrawString("\u2190", arrowFont, textBrush, new PointF(32f + dx, 21f));
+            g.DrawString("Zp\u011Bt", font, textBrush, new PointF(60f + dx, 22f));
         }
     }
 
@@ -535,15 +837,15 @@ public abstract class AppScreen : Control
             }
             else
             {
-                using (var fill = new SolidBrush(Ease.Mix(Color.White, Color.FromArgb(244, 248, 255), hover)))
-                using (var border = new Pen(Ease.Mix(Color.FromArgb(208, 220, 245), Color.FromArgb(160, 186, 240), hover), 1.4f))
+                using (var fill = new SolidBrush(Ease.Mix(Theme.ButtonFill, Theme.ButtonFillHover, hover)))
+                using (var border = new Pen(Ease.Mix(Theme.ButtonBorder, Theme.ButtonBorderHover, hover), 1.4f))
                 {
                     g.FillPath(fill, path);
                     g.DrawPath(border, path);
                 }
             }
         }
-        using (var font = new Font("Segoe UI Semibold", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.Bold(17f))
         using (var brush = new SolidBrush(primary ? Color.White : AppColors.AccentBottom))
         using (var format = new StringFormat())
         {
@@ -582,7 +884,7 @@ public abstract class AppScreen : Control
             }
             else
             {
-                fill = Color.FromArgb(214, 223, 240);
+                fill = Theme.Track;
             }
             using (var path = StartForm.RoundedRectF(segment, rect.Height / 2f))
             using (var brush = new SolidBrush(fill))
@@ -599,7 +901,7 @@ public abstract class AppScreen : Control
         {
             g.FillEllipse(brush, rect);
         }
-        using (var font = new Font("Segoe UI Semibold", fontSize, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.Bold(fontSize))
         using (var textBrush = new SolidBrush(markColor))
         using (var format = new StringFormat())
         {
@@ -612,10 +914,18 @@ public abstract class AppScreen : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        bool hover = BackShown && BackRect.Contains(e.Location);
-        if (hover != (_backGlow > 0.5f))
+        if (e.Button == MouseButtons.None)
         {
-            _backHover = hover;
+            bool hover = BackShown && BackRect.Contains(e.Location);
+            if (hover != _backHover)
+            {
+                _backHover = hover;
+            }
+            bool gear = SettingsButtonRect(Width).Contains(e.Location);
+            if (gear != _settingsHover)
+            {
+                _settingsHover = gear;
+            }
         }
         Cursor = IsHot(e.Location) ? Cursors.Hand : Cursors.Default;
     }
@@ -624,6 +934,7 @@ public abstract class AppScreen : Control
     {
         base.OnMouseLeave(e);
         _backHover = false;
+        _settingsHover = false;
         Cursor = Cursors.Default;
     }
 
@@ -633,30 +944,74 @@ public abstract class AppScreen : Control
     /// </summary>
     protected void AnimateBaseHover()
     {
+        bool moved = false;
         float target = (_backHover && BackShown) ? 1f : 0f;
-        if (Math.Abs(_backGlow - target) < 0.01f)
+        if (Math.Abs(_backGlow - target) >= 0.01f)
         {
-            if (_backGlow != target)
-            {
-                _backGlow = target;
-                Invalidate(BackRect);
-            }
-            return;
+            _backGlow = Ease.Approach(_backGlow, target, 0.16f);
+            moved = true;
+            Invalidate(BackRect);
         }
-        _backGlow = Ease.Approach(_backGlow, target, 0.16f);
-        Invalidate(BackRect);
+        else
+        {
+            _backGlow = target;
+        }
+        float gearTarget = _settingsHover ? 1f : 0f;
+        if (Math.Abs(_settingsGlow - gearTarget) >= 0.01f)
+        {
+            _settingsGlow = Ease.Approach(_settingsGlow, gearTarget, 0.18f);
+            moved = true;
+            Invalidate(SettingsButtonRect(Width));
+        }
+        else
+        {
+            _settingsGlow = gearTarget;
+        }
+        if (moved)
+        {
+            // Uzitkovy casovac obrazovky se spusti znovu, aby efekt plynule dobehl.
+            StartHoverTimer();
+        }
+    }
+
+    /// <summary>
+    /// Obrazovky maji vlastni casovac. Zaklad ho najde podle nazvu pole
+    /// "timer", "animTimer" nebo "hoverTimer" a znovu ho spusti, kdyz se hover meni.
+    /// </summary>
+    private void StartHoverTimer()
+    {
+        string[] names = { "timer", "animTimer", "hoverTimer", "introTimer" };
+        for (int i = 0; i < names.Length; i++)
+        {
+            System.Reflection.FieldInfo field = GetType().GetField(names[i],
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (field == null) continue;
+            Timer timer = field.GetValue(this) as Timer;
+            if (timer != null)
+            {
+                timer.Start();
+                return;
+            }
+        }
     }
 
     /// <summary>Je nad klikatelnym prvkem (tlacitko Zpet, karta, dlazdice)?</summary>
     protected virtual bool IsHot(Point p)
     {
-        return BackShown && BackRect.Contains(p);
+        return SettingsButtonRect(Width).Contains(p) || (BackShown && BackRect.Contains(p));
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.Button == MouseButtons.Left && BackShown && BackRect.Contains(e.Location))
+        if (e.Button != MouseButtons.Left) return;
+        if (SettingsButtonRect(Width).Contains(e.Location))
+        {
+            ToggleSettings();
+            return;
+        }
+        if (SettingsOpen) return;
+        if (BackShown && BackRect.Contains(e.Location))
         {
             StartForm form = Host;
             if (form != null)
@@ -674,6 +1029,10 @@ public enum SubjectIcon
     Chemistry,
     Math,
     Physics,
+    Biology,
+    Geography,
+    History,
+    Settings,
     Pencil
 }
 
@@ -718,6 +1077,10 @@ public class TileGridScreen : AppScreen
     private readonly float[] _hover;
     private int _hoverIndex = -1;
     private Timer _hoverTimer;
+    private float _gearGlow;
+    private bool _gearHover;
+    private Point _lastPoint;
+    private bool _hasLastPoint;
 
     public TileGridScreen(string title, string subtitle, TileOption[] items,
                           int columns, int tileSize, int gap)
@@ -753,6 +1116,7 @@ public class TileGridScreen : AppScreen
     private void HoverTick()
     {
         bool busy = false;
+        bool gearMoved = AnimateGearGlow();
         for (int i = 0; i < _hover.Length; i++)
         {
             float target = (_hoverIndex == i) ? 1f : 0f;
@@ -769,7 +1133,7 @@ public class TileGridScreen : AppScreen
         int before = (int)(BackGlow * 100f);
         AnimateBaseHover();
         if ((int)(BackGlow * 100f) != before) busy = true;
-        if (busy)
+        if (busy || gearMoved)
         {
             Invalidate();
         }
@@ -778,6 +1142,8 @@ public class TileGridScreen : AppScreen
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        _lastPoint = e.Location;
+        _hasLastPoint = true;
         int hover = -1;
         for (int i = 0; i < _items.Length; i++)
         {
@@ -792,6 +1158,27 @@ public class TileGridScreen : AppScreen
             _hoverIndex = hover;
             Invalidate();
         }
+        bool gear = SettingsButtonRect(Width).Contains(e.Location);
+        if (gear != _gearHover)
+        {
+            _gearHover = gear;
+            _gearGlow = 0f;
+            _hoverTimer.Start();
+        }
+    }
+
+    /// <summary>Jemne rozsviceni ozubeneho kolecka; vrati true, kdyz se jeste meni.</summary>
+    private bool AnimateGearGlow()
+    {
+        if (!_hasLastPoint)
+        {
+            return false;
+        }
+        bool over = SettingsButtonRect(Width).Contains(_lastPoint);
+        float target = over ? 1f : 0f;
+        if (_gearGlow == target) return false;
+        _gearGlow = Ease.Approach(_gearGlow, target, 0.18f);
+        return true;
     }
 
     protected override void OnMouseLeave(EventArgs e)
@@ -802,6 +1189,16 @@ public class TileGridScreen : AppScreen
             Invalidate();
         }
         base.OnMouseLeave(e);
+    }
+
+    /// <summary>Otevres nastaveni z dlazdice "Nastaven\u00ED".</summary>
+    public void OpenSettingsTile()
+    {
+        StartForm form = Host;
+        if (form != null)
+        {
+            ThemeSettingsOverlay.OpenIn(form);
+        }
     }
 
     public TileOption[] Items
@@ -839,6 +1236,7 @@ public class TileGridScreen : AppScreen
         base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left) return;
         if (BackShown && BackRect.Contains(e.Location)) return;
+        if (SettingsOpen) return;
         for (int i = 0; i < _items.Length; i++)
         {
             if (TileBounds(i).Contains(e.Location))
@@ -889,10 +1287,8 @@ public class TileGridScreen : AppScreen
         return all[index];
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintContent(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
@@ -947,9 +1343,9 @@ public class TileGridScreen : AppScreen
         // Ikona, nazev i popis tvor\u00ED jeden svisle vycentrovany celek, takze
         // vsechny dlazdice maj\u00ED stejny rytmus i kdy\u017E maj\u00ED ruzne dlouhe nazvy.
         float titleSize = Math.Max(13f, Math.Min(22f, side * 0.115f));
-        using (var titleFont = new Font("Segoe UI Semibold", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var titleFont = Fonts.FontAt(titleSize, FontStyle.Bold))
         using (var titleBrush = new SolidBrush(Color.White))
-        using (var descFont = new Font("Segoe UI", Math.Max(10f, Math.Min(14f, rect.Width * 0.075f)), FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var descFont = Fonts.FontAt(Math.Max(10f, Math.Min(14f, rect.Width * 0.075f)), FontStyle.Regular))
         {
             string wrapped = WrapText(g, item.Title, titleFont, rect.Width - 16);
             int lineCount = wrapped.Split('\n').Length;
@@ -1003,7 +1399,7 @@ public class TileGridScreen : AppScreen
         if (available < 10f) return;
 
         float descSize = Math.Max(10f, Math.Min(14f, rect.Width * 0.075f));
-        using (var descFont = new Font("Segoe UI", descSize, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var descFont = Fonts.FontAt(descSize, FontStyle.Regular))
         {
             float lineHeight = descFont.GetHeight(g);
             int maxLines = Math.Max(1, (int)(available / lineHeight));
@@ -1292,6 +1688,106 @@ public class PhysicsTopicsForm : TileGridScreen
     }
 }
 
+/// <summary>
+/// Obrazovka pro vyber uciva dejepisu.
+/// </summary>
+public class HistoryTopicsForm : TileGridScreen
+{
+    public HistoryTopicsForm()
+        : base("D\u011Bjepis",
+               "Vyber si okruh d\u011Bjepisu a procvi\u010D si ho",
+               CreateOptions(), 5, 210, 24)
+    {
+    }
+
+    public static TileOption[] CreateOptions()
+    {
+        LessonTopic[] topics = LessonCatalog.HistoryTopics();
+        var items = new TileOption[topics.Length];
+        for (int i = 0; i < topics.Length; i++)
+        {
+            LessonTopic t = topics[i];
+            items[i] = new TileOption(t.Title, ShortDescription(t.Title), SubjectIcon.History, t.Top, t.Bottom);
+        }
+        return items;
+    }
+
+    private static string ShortDescription(string title)
+    {
+        if (title == "Prav\u011Bk") return "Lovci, zem\u011Bd\u011Blci, doba kov\u016F";
+        if (title == "Starov\u011Bk") return "Egypt, \u0159ecko, \u0159\u00EDm";
+        if (title == "St\u0159edov\u011Bk") return "Ryt\u00ED\u0159i, hrady, husit\u00E9";
+        if (title == "Novov\u011Bk") return "Z\u00E1mo\u0159sk\u00E9 plavby, revoluce";
+        if (title == "1. sv\u011Btov\u00E1 v\u00E1lka") return "Z\u00E1kopy, 1918";
+        if (title == "2. sv\u011Btov\u00E1 v\u00E1lka") return "Hitler, okupace, v\u00EDt\u011Bzstv\u00ED";
+        if (title == "Studen\u00E1 v\u00E1lka") return "Atom, vesm\u00EDr, zelezn\u00E1 opona";
+        if (title == "\u010Cesko 1918\u20131993") return "Republika, komunismus, d\u011Blen\u00ED";
+        if (title == "Kultura a vyn\u00E1lezy") return "P\u00EDsmo, knihy, stroje";
+        return "";
+    }
+
+    protected override void OnTileClick(int index)
+    {
+        string title = Items[index].Title;
+        if (Host == null) return;
+        LessonTopic topic = LessonCatalog.Find(title);
+        if (topic != null)
+        {
+            Host.Push(new LessonInfoScreen(topic));
+        }
+    }
+}
+
+/// <summary>
+/// Obrazovka pro vyber uciva zemepisu.
+/// </summary>
+public class GeographyTopicsForm : TileGridScreen
+{
+    public GeographyTopicsForm()
+        : base("Zem\u011Bpis",
+               "Vyber si okruh zem\u011Bpisu a procvi\u010D si ho",
+               CreateOptions(), 5, 210, 24)
+    {
+    }
+
+    public static TileOption[] CreateOptions()
+    {
+        LessonTopic[] topics = LessonCatalog.GeographyTopics();
+        var items = new TileOption[topics.Length];
+        for (int i = 0; i < topics.Length; i++)
+        {
+            LessonTopic t = topics[i];
+            items[i] = new TileOption(t.Title, ShortDescription(t.Title), SubjectIcon.Geography, t.Top, t.Bottom);
+        }
+        return items;
+    }
+
+    private static string ShortDescription(string title)
+    {
+        if (title == "Planeta Zem\u011B") return "Tvar, pohyby, ro\u010Dn\u00ED obdob\u00ED";
+        if (title == "Mapy a m\u011B\u0159\u00EDtko") return "M\u011B\u0159\u00EDtko, sou\u0159adnice, vrstevnice";
+        if (title == "Atmosf\u00E9ra") return "Podneb\u00ED, po\u010Das\u00ED, v\u011Btru";
+        if (title == "Hydrosf\u00E9ra") return "Oce\u00E1ny, \u0159eky, ledovce";
+        if (title == "Litosf\u00E9ra") return "Vrstvy Zem\u011B, sopky, zem\u011Bt\u0159esen\u00ED";
+        if (title == "Biosf\u00E9ra") return "Biomy, de\u0161tn\u00E9 pralesy, p\u016Fdy";
+        if (title == "Sv\u011Btad\u00EDly") return "Kontinenty a oce\u00E1ny";
+        if (title == "\u010Cesko") return "Kraje, \u0159eky, hory";
+        if (title == "Hospod\u00E1\u0159stv\u00ED") return "Pr\u016Fmysl, doprava, slu\u017Eby";
+        return "";
+    }
+
+    protected override void OnTileClick(int index)
+    {
+        string title = Items[index].Title;
+        if (Host == null) return;
+        LessonTopic topic = LessonCatalog.Find(title);
+        if (topic != null)
+        {
+            Host.Push(new LessonInfoScreen(topic));
+        }
+    }
+}
+
 /// <summary>Jedna slovesna trida: nazev, zakonceni, vzory a priklady.</summary>
 public sealed class VerbClass
 {
@@ -1359,16 +1855,19 @@ public class SlovesneTridyScreen : TileGridScreen
 /// </summary>
 public class StartScreen : AppScreen
 {
-    private readonly string[] _titles = { "\u010Cesk\u00FD jazyk", "Chemie", "Matematika", "Fyzika" };
-    private readonly string[] _descriptions = { "12 okruh\u016F \u2013 pravopis, skladba, literatura", "10 okruh\u016F \u2013 n\u00E1zvoslov\u00ED, soli, reakce", "9 okruh\u016F \u2013 rovnice, procenta, geometrie", "9 okruh\u016F \u2013 s\u00EDly, elekt\u0159ina, optika" };
-    private readonly SubjectIcon[] _icons = { SubjectIcon.Czech, SubjectIcon.Chemistry, SubjectIcon.Math, SubjectIcon.Physics };
-    private readonly Color[] _tops = { AppColors.AccentTop, AppColors.GreenTop, AppColors.OrangeTop, AppColors.VioletTop };
-    private readonly Color[] _bottoms = { AppColors.AccentBottom, AppColors.GreenBottom, AppColors.OrangeBottom, AppColors.VioletBottom };
-    private readonly float[] _progress = { 0f, 0f, 0f, 0f };
-    private readonly float[] _hover = { 0f, 0f, 0f, 0f };
+    private readonly string[] _titles = { "\u010Cesk\u00FD jazyk", "Chemie", "Matematika", "Fyzika", "D\u011Bjepis", "Zem\u011Bpis" };
+    private readonly string[] _descriptions = { "12 okruh\u016F \u2013 pravopis, skladba, literatura", "10 okruh\u016F \u2013 n\u00E1zvoslov\u00ED, soli, reakce", "9 okruh\u016F \u2013 rovnice, procenta, geometrie", "9 okruh\u016F \u2013 s\u00EDly, elekt\u0159ina, optika", "9 okruh\u016F \u2013 prav\u011Bk, st\u0159edov\u011Bk, v\u00E1lky", "9 okruh\u016F \u2013 planety, mapy, podneb\u00ED" };
+    private readonly SubjectIcon[] _icons = { SubjectIcon.Czech, SubjectIcon.Chemistry, SubjectIcon.Math, SubjectIcon.Physics, SubjectIcon.History, SubjectIcon.Geography };
+    private readonly Color[] _tops = { AppColors.AccentTop, AppColors.GreenTop, AppColors.OrangeTop, AppColors.VioletTop, AppColors.RoseTop, AppColors.TurquoiseTop };
+    private readonly Color[] _bottoms = { AppColors.AccentBottom, AppColors.GreenBottom, AppColors.OrangeBottom, AppColors.VioletBottom, AppColors.RoseBottom, AppColors.TurquoiseBottom };
+    private readonly float[] _progress = { 0f, 0f, 0f, 0f, 0f, 0f };
+    private readonly float[] _hover = { 0f, 0f, 0f, 0f, 0f, 0f };
     private int _hoverIndex = -1;
     private readonly Timer _introTimer;
     private int _introTick;
+    private float _gearGlow;
+    private Point _lastPoint;
+    private bool _hasLastPoint;
 
     private const int Gap = 24;
 
@@ -1377,6 +1876,11 @@ public class StartScreen : AppScreen
         _introTimer = new Timer();
         _introTimer.Interval = 16;
         _introTimer.Tick += delegate { IntroTick(); };
+    }
+
+    protected override void OnLeavingScreen()
+    {
+        _introTimer.Stop();
     }
 
     protected override string HeaderTitle
@@ -1429,14 +1933,35 @@ public class StartScreen : AppScreen
             }
         }
 
+        // Tlacitko nastaveni se take plynule rozsviti.
+        bool gearRunning = false;
+        if (_hasLastPoint)
+        {
+            float gearTarget = SettingsButtonRect(Width).Contains(_lastPoint) ? 1f : 0f;
+            if (Math.Abs(_gearGlow - gearTarget) >= 0.01f)
+            {
+                _gearGlow = Ease.Approach(_gearGlow, gearTarget, 0.16f);
+                gearRunning = true;
+            }
+            else if (_gearGlow != gearTarget)
+            {
+                _gearGlow = gearTarget;
+            }
+        }
+
+        int before = (int)(BackGlow * 100f);
         AnimateBaseHover();
+        if ((int)(BackGlow * 100f) != before) hoverRunning = true;
+
         Invalidate();
-        if (allDone && !hoverRunning) _introTimer.Stop();
+        if (allDone && !hoverRunning && !gearRunning) _introTimer.Stop();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        _lastPoint = e.Location;
+        _hasLastPoint = true;
         int hover = -1;
         for (int i = 0; i < _titles.Length; i++)
         {
@@ -1469,24 +1994,31 @@ public class StartScreen : AppScreen
         Invalidate();
     }
 
-    /// <summary>Poloha karty - ctyri ctverce na stred.</summary>
+    /// <summary>Poloha karty: 6 karet ve dvou radach po trech (3 + 3).</summary>
     public Rectangle CardBounds(int index)
     {
         int count = _titles.Length;
+        int columns = count <= 4 ? count : 3;
+        int rows = (count + columns - 1) / columns;
         int topStart = ContentTop + 14;
         int freeHeight = Height - topStart - 20;
-        int side = Math.Min((Width - Gap * (count - 1) - 120) / count, freeHeight);
+        int rowGap = Gap;
+        int sideByWidth = (Width - Gap * (columns - 1) - 120) / columns;
+        int sideByHeight = (freeHeight - rowGap * (rows - 1)) / rows;
+        int side = Math.Min(sideByWidth, sideByHeight);
         side = Math.Max(120, Math.Min(side, 500));
-        int total = side * count + Gap * (count - 1);
-        int left = (Width - total) / 2;
-        // Cely blok karet je svisle vycentrovany mezi hlavickou a spodkem okna,
-        // aby nad kartami i pod nimi zustalo stejne misto.
-        int top = topStart + Math.Max(0, (freeHeight - side) / 2);
-        if (top + side > Height - 16)
+        int totalHeight = side * rows + rowGap * (rows - 1);
+        int top = topStart + Math.Max(0, (freeHeight - totalHeight) / 2);
+        if (top + totalHeight > Height - 16)
         {
-            top = Height - 16 - side;
+            top = Height - 16 - totalHeight;
         }
-        return new Rectangle(left + index * (side + Gap), top, side, side);
+        int row = index / columns;
+        int column = index % columns;
+        // Kazda rada je vycentrovana stejne, sloupce na sebe licuji.
+        int totalWidth = side * columns + Gap * (columns - 1);
+        int left = (Width - totalWidth) / 2;
+        return new Rectangle(left + column * (side + Gap), top + row * (side + rowGap), side, side);
     }
 
     protected override bool IsHot(Point p)
@@ -1504,6 +2036,7 @@ public class StartScreen : AppScreen
         base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left) return;
         if (BackShown && BackRect.Contains(e.Location)) return;
+        if (SettingsOpen) return;
         for (int i = 0; i < _titles.Length; i++)
         {
             if (!CardBounds(i).Contains(e.Location)) continue;
@@ -1522,6 +2055,14 @@ public class StartScreen : AppScreen
             else if (_icons[i] == SubjectIcon.Physics)
             {
                 Host.Push(new PhysicsTopicsForm());
+            }
+            else if (_icons[i] == SubjectIcon.History)
+            {
+                Host.Push(new HistoryTopicsForm());
+            }
+            else if (_icons[i] == SubjectIcon.Geography)
+            {
+                Host.Push(new GeographyTopicsForm());
             }
             else
             {
@@ -1552,7 +2093,7 @@ public class StartScreen : AppScreen
     {
         if (RewardSystem.TotalPoints <= 0) return;
         string text = "Z\u00EDsk\u00E1no " + RewardSystem.TotalPoints + " bod\u016F \u2013 dokon\u010Deno test\u016F: " + RewardSystem.FinishedTests;
-        using (var font = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(13f, FontStyle.Bold))
         using (var brush = new SolidBrush(AppColors.Subtitle))
         {
             float width = g.MeasureString(text, font).Width;
@@ -1595,13 +2136,13 @@ public class StartScreen : AppScreen
             g.FillPath(gloss, glossPath);
         }
 
-        var iconRect = new RectangleF(rect.X + 10, rect.Y + rect.Height * 0.13f, rect.Width - 20, rect.Height * 0.33f);
+        var iconRect = new RectangleF(rect.X + 10, rect.Y + rect.Height * 0.07f, rect.Width - 20, rect.Height * 0.30f);
         SubjectIconPainter.Paint(g, _icons[index], iconRect);
 
-        float titleSize = Math.Max(16f, Math.Min(30f, size * 0.095f));
+        float titleSize = Math.Max(15f, Math.Min(30f, size * 0.095f));
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
-        float y = rect.Y + rect.Height * 0.58f;
-        using (var font = new Font("Segoe UI Semibold", titleSize, FontStyle.Bold, GraphicsUnit.Pixel))
+        float y = rect.Y + rect.Height * 0.46f;
+        using (var font = Fonts.FontAt(titleSize, FontStyle.Bold))
         using (var textBrush = new SolidBrush(Color.White))
         using (var titleFormat = new StringFormat())
         {
@@ -1617,25 +2158,27 @@ public class StartScreen : AppScreen
 
         if (_descriptions[index].Length > 0)
         {
-            // Popis se vycentruje pod nazvem, aby karta nebyla dole prazdna.
+            // Popis se vejde pod nazev; kdyz je karta mala, radek se orizne teckami.
             float descSize = Math.Max(10f, Math.Min(14f, rect.Width * 0.062f));
-            using (var descFont = new Font("Segoe UI", descSize, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var descFont = Fonts.FontAt(descSize, FontStyle.Regular))
             {
-                string desc = TileGridScreen.WrapText(g, _descriptions[index], descFont, rect.Width - 24);
-                float descHeight = descFont.GetHeight(g) * desc.Split('\n').Length;
-                float bottomRoom = rect.Bottom - 22f;
-                float descTop = y + 6f;
-                if (descTop + descHeight > bottomRoom)
+                float lineHeight = descFont.GetHeight(g);
+                float bottomRoom = rect.Bottom - 12f;
+                float descTop = y + 4f;
+                int maxLines = Math.Max(1, (int)((bottomRoom - descTop) / lineHeight));
+                string[] lines = TileGridScreen.WrapText(g, _descriptions[index], descFont, rect.Width - 24).Split('\n');
+                if (lines.Length > maxLines)
                 {
-                    descTop = bottomRoom - descHeight;
+                    lines[maxLines - 1] += "\u2026";
                 }
                 using (var descBrush = new SolidBrush(Color.FromArgb(243, Color.White)))
                 using (var format = new StringFormat())
                 {
                     format.Alignment = StringAlignment.Center;
                     format.LineAlignment = StringAlignment.Near;
-                    g.DrawString(desc, descFont, descBrush,
-                        new RectangleF(rect.X + 12, descTop, rect.Width - 24, descHeight + 4f), format);
+                    g.DrawString(string.Join("\n", lines, 0, Math.Min(maxLines, lines.Length)),
+                        descFont, descBrush,
+                        new RectangleF(rect.X + 12, descTop, rect.Width - 24, lineHeight * maxLines + 4f), format);
                 }
             }
         }
@@ -1813,10 +2356,8 @@ public class PravopisInfoScreen : AppScreen
 
     // ---- kresleni -------------------------------------------------------
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintContent(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
@@ -1843,13 +2384,13 @@ public class PravopisInfoScreen : AppScreen
                 g.FillPath(brush, path);
             }
 
-            using (var titleFont = new Font("Segoe UI Semibold", 15f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var titleFont = Fonts.FontAt(15f, FontStyle.Bold))
             using (var titleBrush = new SolidBrush(AppColors.Title))
             {
                 g.DrawString(RuleTitles[i], titleFont, titleBrush, new PointF(card.X + 18, card.Y + 28));
             }
 
-            using (var bodyFont = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var bodyFont = Fonts.FontAt(13.5f, FontStyle.Regular))
             using (var bodyBrush = new SolidBrush(AppColors.Body))
             {
                 string text = TileGridScreen.WrapText(g, Rules[i], bodyFont, card.Width - 36);
@@ -1886,7 +2427,7 @@ public class PravopisInfoScreen : AppScreen
         {
             g.FillEllipse(badge, new Rectangle(tip.X + 12, tip.Y + 10, 18, 18));
         }
-        using (var markFont = new Font("Segoe UI Semibold", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var markFont = Fonts.FontAt(12f, FontStyle.Bold))
         using (var markBrush = new SolidBrush(Color.White))
         using (var format = new StringFormat())
         {
@@ -1894,7 +2435,7 @@ public class PravopisInfoScreen : AppScreen
             format.LineAlignment = StringAlignment.Center;
             g.DrawString("i", markFont, markBrush, new RectangleF(tip.X + 12, tip.Y + 9, 18, 18), format);
         }
-        using (var tipFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var tipFont = Fonts.FontAt(13f, FontStyle.Regular))
         using (var tipBrush = new SolidBrush(AppColors.Body))
         {
             string text = TileGridScreen.WrapText(g, Tip, tipFont, tip.Width - 50);
@@ -1907,9 +2448,9 @@ public class PravopisInfoScreen : AppScreen
     {
         Rectangle[] counts = CountButtonRects();
         int[] values = CountChoices();
-        using (var labelFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var labelFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var labelBrush = new SolidBrush(AppColors.Subtitle))
-        using (var numFont = new Font("Segoe UI Semibold", 15f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var numFont = Fonts.FontAt(15f, FontStyle.Bold))
         {
             string label = "Po\u010Det ot\u00E1zek v testu";
             float labelWidth = g.MeasureString(label, labelFont).Width;
@@ -1918,8 +2459,8 @@ public class PravopisInfoScreen : AppScreen
 
             // Pruh kolem voleb, aby drzely pohromade.
             var track = new Rectangle((int)labelX - 12, counts[0].Top - 7, (int)(labelWidth + totalOfCounts() + 48), counts[0].Height + 14);
-            using (var fill = new SolidBrush(Color.FromArgb(244, 247, 253)))
-            using (var border = new Pen(Color.FromArgb(228, 234, 246), 1f))
+            using (var fill = new SolidBrush(Theme.Soft))
+            using (var border = new Pen(Theme.Line, 1f))
             using (var path = StartForm.RoundedRect(track, track.Height / 2f))
             {
                 g.FillPath(fill, path);
@@ -1945,8 +2486,8 @@ public class PravopisInfoScreen : AppScreen
                         }
                         else
                         {
-                            using (var fill = new SolidBrush(Color.White))
-                            using (var border = new Pen(Color.FromArgb(215, 224, 245), 1.2f))
+                            using (var fill = new SolidBrush(Theme.ButtonFill))
+                            using (var border = new Pen(Theme.ButtonBorder, 1.2f))
                             {
                                 g.FillPath(fill, path);
                                 g.DrawPath(border, path);
@@ -2266,7 +2807,7 @@ public class PravopisQuizScreen : AppScreen
         // Karta se zadanim se prizpusobi delce otazky a sirce okna.
         int width = Math.Min(Width - 140, 860);
         using (var g = CreateGraphics())
-        using (var font = new Font("Segoe UI Semibold", 21f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(21f, FontStyle.Bold))
         {
             string wrapped = TileGridScreen.WrapText(g, _questions[_index].Prompt, font, width - 72);
             float lineHeight = font.GetHeight(g);
@@ -2393,10 +2934,8 @@ public class PravopisQuizScreen : AppScreen
         return _questions.Length == 0 ? 0f : CorrectCount() / (float)_questions.Length;
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void OnPaintContent(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
@@ -2418,7 +2957,7 @@ public class PravopisQuizScreen : AppScreen
         var bar = new Rectangle((Width - width) / 2, Height - 44, width, 8);
         PaintProgressBar(g, bar, _questions.Length, _index, _answers);
 
-        using (var font = new Font("Segoe UI Semibold", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(13f, FontStyle.Bold))
         using (var brush = new SolidBrush(AppColors.Subtitle))
         using (var format = new StringFormat())
         {
@@ -2441,9 +2980,9 @@ public class PravopisQuizScreen : AppScreen
         PaintCard(g, anim, 22f, AppColors.Card, AppColors.CardBorder, 24);
 
         int x = anim.X + 32;
-        using (var tagFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var tagFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var tagBrush = new SolidBrush(AppColors.AccentBottom))
-        using (var promptFont = new Font("Segoe UI Semibold", 21f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var promptFont = Fonts.FontAt(21f, FontStyle.Bold))
         using (var promptBrush = new SolidBrush(AppColors.Title))
         {
             g.DrawString("Pravopis i/y", tagFont, tagBrush, new PointF(x, anim.Y + 20f));
@@ -2478,14 +3017,14 @@ public class PravopisQuizScreen : AppScreen
         if (height < 48) return;
         var rect = new Rectangle(card.X, top, card.Width, height);
 
-        PaintCard(g, rect, 18f, Color.FromArgb(248, 250, 254), Color.FromArgb(234, 239, 250), 12);
+        PaintCard(g, rect, 18f, Theme.Soft, Theme.CardBorder, 12);
 
         var icon = new Rectangle(rect.X + 22, rect.Y + (rect.Height - 26) / 2, 26, 26);
         PaintBadge(g, icon, AppColors.AccentSoft, "?", AppColors.AccentBottom, 14f);
 
-        using (var headFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var headFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var headBrush = new SolidBrush(AppColors.Title))
-        using (var textFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var textFont = Fonts.FontAt(13f, FontStyle.Regular))
         using (var textBrush = new SolidBrush(AppColors.Body))
         {
             int x = icon.Right + 16;
@@ -2512,9 +3051,9 @@ public class PravopisQuizScreen : AppScreen
         var tip = new Rectangle(card.X, secondTop, card.Width, secondHeight);
 
         PaintCard(g, tip, 18f, AppColors.Card, AppColors.CardBorder, 12);
-        using (var tipFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var tipFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var tipBrush = new SolidBrush(AppColors.AccentBottom))
-        using (var bodyFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(14f, FontStyle.Regular))
         using (var bodyBrush = new SolidBrush(AppColors.Body))
         using (var bulletBrush = new SolidBrush(AppColors.Subtitle))
         {
@@ -2588,24 +3127,19 @@ public class PravopisQuizScreen : AppScreen
             border = AppColors.Wrong;
             text = AppColors.Wrong;
         }
-        else if (_answerHover[index] > 0.5f)
-        {
-            fill = Color.FromArgb(252, 253, 255);
-            border = Color.FromArgb(168, 190, 240);
-            text = AppColors.Title;
-        }
         else
         {
-            fill = Color.White;
-            border = Color.FromArgb(224, 231, 245);
+            // Hover i klid se ridi tematem - v tmavem rezimu jsou odpovedi tmave.
+            float h = Ease.Out(_answerHover[index]);
+            fill = Ease.Mix(Theme.ButtonFill, Theme.ButtonFillHover, h);
+            border = Ease.Mix(Theme.ButtonBorder, Theme.ButtonBorderHover, h);
             text = AppColors.Title;
         }
 
         PaintCard(g, rect, 16f, fill, border, reveal ? 16 : 16);
 
         // Pri hoveru se objevi jemny barevny prouzek vlevo.
-        if (_answerHover[index] > 0.5f && !reveal)
-        {
+        if (_answerHover[index] > 0.5f && !reveal)        {
             var stripe = new Rectangle(rect.X + 1, rect.Y + 10, 4, rect.Height - 20);
             using (var path = StartForm.RoundedRect(stripe, 2f))
             using (var brush = new SolidBrush(AppColors.AccentTop))
@@ -2617,8 +3151,8 @@ public class PravopisQuizScreen : AppScreen
         // Kolecko s pismenem odpovedi (A-D).
         var letter = new Rectangle(rect.X + 16, rect.Y + (rect.Height - 34) / 2, 34, 34);
         using (var letterFill = new SolidBrush(reveal && correct ? AppColors.Correct : (reveal && chosen ? AppColors.Wrong : AppColors.AccentSoft)))
-        using (var letterText = new SolidBrush(reveal && (correct || chosen) ? Color.White : AppColors.AccentBottom))
-        using (var letterFont = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var letterText = new SolidBrush(reveal && (correct || chosen) ? Color.White : Theme.Tune(AppColors.AccentBottom)))
+        using (var letterFont = Fonts.FontAt(16f, FontStyle.Bold))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Center;
@@ -2627,7 +3161,7 @@ public class PravopisQuizScreen : AppScreen
             g.DrawString(((char)('A' + index)).ToString(), letterFont, letterText, letter, format);
         }
 
-        using (var font = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var font = Fonts.FontAt(16f, FontStyle.Bold))
         using (var textBrush = new SolidBrush(text))
         using (var format = new StringFormat())
         {
@@ -2657,7 +3191,7 @@ public class PravopisQuizScreen : AppScreen
 /// Ucebna stranka okruhu pravopis i/y: vysvetleni, co to je, tlacitko Vyzkouset
         float bodySize = 14f;
         int panelHeight;
-        using (var bodyFont = new Font("Segoe UI", bodySize, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(bodySize, FontStyle.Regular))
         {
             int textWidth = width - 78;
             string wrapped = TileGridScreen.WrapText(g, q.Explain, bodyFont, textWidth);
@@ -2676,9 +3210,9 @@ public class PravopisQuizScreen : AppScreen
         PaintBadge(g, icon, ok ? AppColors.Correct : AppColors.Wrong, ok ? "\u2713" : "\u2717", Color.White, 15f);
 
         int x = icon.Right + 14;
-        using (var headFont = new Font("Segoe UI Semibold", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var headFont = Fonts.FontAt(16f, FontStyle.Bold))
         using (var headBrush = new SolidBrush(ok ? AppColors.Correct : AppColors.Wrong))
-        using (var bodyFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var bodyFont = Fonts.FontAt(14f, FontStyle.Regular))
         using (var bodyBrush = new SolidBrush(AppColors.Body))
         {
             string title = ok ? "Spr\u00E1vn\u011B!" : "To nen\u00ED spr\u00E1vn\u011B.";
@@ -2691,7 +3225,7 @@ public class PravopisQuizScreen : AppScreen
 
             float correctY = rect.Y + 42f + lineHeight * lines + 10f;
             string correct = "Spr\u00E1vn\u00E1 odpov\u011B\u010F: " + q.Options[q.Correct];
-            using (var correctFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var correctFont = Fonts.FontAt(14f, FontStyle.Bold))
             using (var correctBrush = new SolidBrush(AppColors.Correct))
             {
                 g.DrawString(correct, correctFont, correctBrush,
@@ -2699,7 +3233,7 @@ public class PravopisQuizScreen : AppScreen
             }
         }
 
-        using (var hintFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var hintFont = Fonts.FontAt(13f, FontStyle.Regular))
         using (var hintBrush = new SolidBrush(AppColors.Subtitle))
         using (var format = new StringFormat())
         {
@@ -2743,7 +3277,7 @@ public class PravopisQuizScreen : AppScreen
             }
         }
 
-        using (var bigFont = new Font("Segoe UI Semibold", 36f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var bigFont = Fonts.FontAt(36f, FontStyle.Bold))
         using (var bigBrush = new SolidBrush(AppColors.Title))
         using (var format = new StringFormat())
         {
@@ -2751,7 +3285,7 @@ public class PravopisQuizScreen : AppScreen
             format.LineAlignment = StringAlignment.Center;
             g.DrawString((int)Math.Round(accuracy * 100) + "%", bigFont, bigBrush,
                 new RectangleF(centerX - 70, centerY - 28, 140, 38f), format);
-            using (var smallFont = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var smallFont = Fonts.FontAt(12f, FontStyle.Regular))
             using (var smallBrush = new SolidBrush(AppColors.Subtitle))
             {
                 g.DrawString("p\u0159esnost", smallFont, smallBrush, new RectangleF(centerX - 70, centerY + 8, 140, 20f), format);
@@ -2760,9 +3294,9 @@ public class PravopisQuizScreen : AppScreen
 
         int textX = ring.Right + 34;
         int textWidth = card.Right - textX - 34;
-        using (var headFont = new Font("Segoe UI Semibold", 22f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var headFont = Fonts.FontAt(22f, FontStyle.Bold))
         using (var headBrush = new SolidBrush(AppColors.Title))
-        using (var textFont = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var textFont = Fonts.FontAt(15f, FontStyle.Regular))
         using (var textBrush = new SolidBrush(AppColors.Body))
         {
             g.DrawString(correct + " z " + _questions.Length + " spr\u00E1vn\u011B", headFont, headBrush,
@@ -2780,7 +3314,7 @@ public class PravopisQuizScreen : AppScreen
         var band = new Rectangle(card.X + 40, bandY, bandWidth, 16);
         int wrong = _questions.Length - correct;
         using (var path = StartForm.RoundedRect(band, 8f))
-        using (var background = new SolidBrush(Color.FromArgb(236, 241, 250)))
+        using (var background = new SolidBrush(Theme.Track))
         {
             g.FillPath(background, path);
         }
@@ -2813,11 +3347,11 @@ public class PravopisQuizScreen : AppScreen
     private void PaintReview(Graphics g, Rectangle card, int top)
     {
         var panel = new Rectangle(card.X + 22, top, card.Width - 44, card.Bottom - top - 16);
-        PaintCard(g, panel, 18f, Color.FromArgb(250, 251, 254), Color.FromArgb(234, 239, 250), 10);
+        PaintCard(g, panel, 18f, Theme.Panel, Theme.CardBorder, 10);
 
         int x = panel.X + 20;
         int headerY = panel.Y + 16;
-        using (var labelFont = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var labelFont = Fonts.FontAt(14f, FontStyle.Bold))
         using (var labelBrush = new SolidBrush(AppColors.Title))
         {
             g.DrawString("P\u0159ehled ot\u00E1zek", labelFont, labelBrush, new PointF(x, headerY));
@@ -2828,11 +3362,11 @@ public class PravopisQuizScreen : AppScreen
         int rows = _questions.Length;
         int rowHeight = Math.Max(16, Math.Min(30, available / rows));
 
-        using (var numFont = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var numFont = Fonts.FontAt(12.5f, FontStyle.Regular))
         using (var okBrush = new SolidBrush(AppColors.Correct))
         using (var badBrush = new SolidBrush(AppColors.Wrong))
         using (var textBrush = new SolidBrush(AppColors.Body))
-        using (var divider = new Pen(Color.FromArgb(238, 241, 248), 1f))
+        using (var divider = new Pen(Theme.Line, 1f))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Near;
@@ -2890,6 +3424,18 @@ public static class SubjectIconPainter
             case SubjectIcon.Physics:
                 PaintPhysics(g, c, s);
                 break;
+            case SubjectIcon.Biology:
+                PaintBiology(g, c, s);
+                break;
+            case SubjectIcon.Geography:
+                PaintGeography(g, c, s);
+                break;
+            case SubjectIcon.History:
+                PaintHistory(g, c, s);
+                break;
+            case SubjectIcon.Settings:
+                PaintSettingsIcon(g, c, s);
+                break;
             case SubjectIcon.Pencil:
                 PaintPencil(g, c, s);
                 break;
@@ -2925,7 +3471,7 @@ public static class SubjectIconPainter
                 g.FillPath(fill, tail);
             }
         }
-        using (var letterFont = new Font("Segoe UI", s * 0.34f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var letterFont = Fonts.FontAt(s * 0.34f, FontStyle.Bold))
         using (var letterBrush = new SolidBrush(Color.FromArgb(60, 110, 235)))
         using (var format = new StringFormat())
         {
@@ -2993,7 +3539,7 @@ public static class SubjectIconPainter
         using (var tileBrush = new SolidBrush(Color.FromArgb(240, Color.White)))
         using (var tileEdge = new Pen(Color.White, s * 0.04f))
         using (var symbolBrush = new SolidBrush(AppColors.OrangeBottom))
-        using (var symbolFont = new Font("Segoe UI", tile * 0.66f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (var symbolFont = Fonts.FontAt(tile * 0.66f, FontStyle.Bold))
         using (var format = new StringFormat())
         {
             format.Alignment = StringAlignment.Center;
@@ -3030,6 +3576,149 @@ public static class SubjectIconPainter
             g.FillEllipse(glow, c.X - s * 0.29f, c.Y + s * 0.03f, s * 0.065f, s * 0.065f);
             g.FillEllipse(glow, c.X - s * 0.055f, c.Y - s * 0.27f, s * 0.06f, s * 0.06f);
         }
+    }
+
+    /// <summary>Mikroskop - prirodopis.</summary>
+    private static void PaintBiology(Graphics g, PointF c, float s)
+    {
+        using (var body = new SolidBrush(Color.FromArgb(235, Color.White)))
+        using (var glass = new SolidBrush(Color.FromArgb(70, Color.White)))
+        using (var outline = new Pen(Color.White, s * 0.035f))
+        {
+            // Tubus mikroskopu (nakloneny smerem vpravo nahoru).
+            using (var path = new GraphicsPath())
+            {
+                path.AddPolygon(new[]
+                {
+                    new PointF(c.X - s * 0.05f, c.Y + s * 0.06f),
+                    new PointF(c.X + s * 0.14f, c.Y - s * 0.30f),
+                    new PointF(c.X + s * 0.25f, c.Y - s * 0.22f),
+                    new PointF(c.X + s * 0.08f, c.Y + s * 0.11f)
+                });
+                path.CloseFigure();
+                g.FillPath(body, path);
+                g.DrawPath(outline, path);
+            }
+            // Okular nahore.
+            g.FillEllipse(glass, c.X + s * 0.10f, c.Y - s * 0.36f, s * 0.16f, s * 0.09f);
+            g.DrawEllipse(outline, c.X + s * 0.10f, c.Y - s * 0.36f, s * 0.16f, s * 0.09f);
+            // Stolek (sklicko), na nem vzorek.
+            using (var stage = new SolidBrush(Color.FromArgb(240, Color.White)))
+            {
+                g.FillRectangle(stage, c.X - s * 0.26f, c.Y + s * 0.10f, s * 0.34f, s * 0.06f);
+            }
+            using (var sample = new SolidBrush(Color.FromArgb(220, 255, 214, 150)))
+            {
+                g.FillEllipse(sample, c.X - s * 0.15f, c.Y + s * 0.02f, s * 0.10f, s * 0.07f);
+            }
+            // Zakladna a stojan.
+            using (var stand = new SolidBrush(Color.FromArgb(240, Color.White)))
+            {
+                g.FillRectangle(stand, c.X - s * 0.06f, c.Y + s * 0.16f, s * 0.07f, s * 0.18f);
+                using (var basePath = new GraphicsPath())
+                {
+                    basePath.AddPolygon(new[]
+                    {
+                        new PointF(c.X - s * 0.30f, c.Y + s * 0.40f),
+                        new PointF(c.X + s * 0.20f, c.Y + s * 0.40f),
+                        new PointF(c.X + s * 0.24f, c.Y + s * 0.32f),
+                        new PointF(c.X - s * 0.26f, c.Y + s * 0.32f)
+                    });
+                    basePath.CloseFigure();
+                    g.FillPath(stand, basePath);
+                }
+            }
+        }
+    }
+
+    /// <summary>Globus se svetadily - zemepis.</summary>
+    private static void PaintGeography(Graphics g, PointF c, float s)
+    {
+        using (var globe = new SolidBrush(Color.FromArgb(235, Color.White)))
+        using (var land = new SolidBrush(Color.FromArgb(200, 86, 214, 158)))
+        using (var stand = new Pen(Color.White, s * 0.04f))
+        {
+            float d = s * 0.58f;
+            var rect = new RectangleF(c.X - d / 2f, c.Y - d / 2f - s * 0.04f, d, d);
+            g.FillEllipse(globe, rect);
+            g.DrawEllipse(stand, rect);
+            // Svetadily jako nepravidelne "skvrny".
+            g.FillClosedCurve(land, new[]
+            {
+                new PointF(rect.X + d * 0.30f, rect.Y + d * 0.22f),
+                new PointF(rect.X + d * 0.62f, rect.Y + d * 0.28f),
+                new PointF(rect.X + d * 0.58f, rect.Y + d * 0.44f),
+                new PointF(rect.X + d * 0.36f, rect.Y + d * 0.40f),
+            });
+            g.FillClosedCurve(land, new[]
+            {
+                new PointF(rect.X + d * 0.44f, rect.Y + d * 0.52f),
+                new PointF(rect.X + d * 0.72f, rect.Y + d * 0.60f),
+                new PointF(rect.X + d * 0.64f, rect.Y + d * 0.80f),
+                new PointF(rect.X + d * 0.42f, rect.Y + d * 0.72f),
+            });
+            // Stojan globusu.
+            g.DrawLine(stand, c.X, rect.Bottom, c.X, rect.Bottom + s * 0.14f);
+            g.DrawLine(stand, c.X - s * 0.14f, rect.Bottom + s * 0.14f, c.X + s * 0.14f, rect.Bottom + s * 0.14f);
+        }
+    }
+
+    /// <summary>Kniha s otevrenymi stranami - dejepis.</summary>
+    private static void PaintHistory(Graphics g, PointF c, float s)
+    {
+        using (var pageLeft = new SolidBrush(Color.FromArgb(240, Color.White)))
+        using (var pageRight = new SolidBrush(Color.FromArgb(225, Color.White)))
+        using (var spine = new Pen(Color.FromArgb(200, 150, 120, 60), s * 0.03f))
+        using (var outline = new Pen(Color.White, s * 0.035f))
+        using (var line = new Pen(Color.FromArgb(150, 120, 96, 60), s * 0.022f))
+        {
+            // Dve otevrene strany naklonene do V.
+            var leftPage = new[]
+            {
+                new PointF(c.X - s * 0.30f, c.Y - s * 0.18f),
+                new PointF(c.X, c.Y - s * 0.26f),
+                new PointF(c.X, c.Y + s * 0.24f),
+                new PointF(c.X - s * 0.28f, c.Y + s * 0.34f)
+            };
+            var rightPage = new[]
+            {
+                new PointF(c.X, c.Y - s * 0.26f),
+                new PointF(c.X + s * 0.30f, c.Y - s * 0.18f),
+                new PointF(c.X + s * 0.28f, c.Y + s * 0.34f),
+                new PointF(c.X, c.Y + s * 0.24f)
+            };
+            using (var p = new GraphicsPath())
+            {
+                p.AddPolygon(leftPage);
+                p.CloseFigure();
+                g.FillPath(pageLeft, p);
+                g.DrawPath(outline, p);
+            }
+            using (var p = new GraphicsPath())
+            {
+                p.AddPolygon(rightPage);
+                p.CloseFigure();
+                g.FillPath(pageRight, p);
+                g.DrawPath(outline, p);
+            }
+            g.DrawLine(spine, c.X, c.Y - s * 0.26f, c.X, c.Y + s * 0.24f);
+            for (int i = 0; i < 3; i++)
+            {
+                float y = c.Y - s * 0.10f + i * s * 0.10f;
+                g.DrawLine(line, c.X - s * 0.24f, y, c.X - s * 0.06f, y - s * 0.04f);
+                g.DrawLine(line, c.X + s * 0.06f, y - s * 0.04f, c.X + s * 0.24f, y);
+            }
+        }
+    }
+
+    /// <summary>Ozubene kolecko pro dlazdici "Nastaven\u00ED".</summary>
+    private static void PaintSettingsIcon(Graphics g, PointF c, float s)
+    {
+        using (var disc = new SolidBrush(Color.FromArgb(70, Color.White)))
+        {
+            g.FillEllipse(disc, c.X - s * 0.40f, c.Y - s * 0.40f, s * 0.80f, s * 0.80f);
+        }
+        AppScreen.PaintGear(g, new RectangleF(c.X - s * 0.28f, c.Y - s * 0.28f, s * 0.56f, s * 0.56f), Color.White);
     }
 
     /// <summary>Jednoduchy tuzka/kontrolni ikona pro ucebni stranky.</summary>

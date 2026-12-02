@@ -14,11 +14,16 @@ nebo dlaždici vymění obsah, neotevře nové okno.
   funkce, geometrie, Pythagorova věta, podobnost, statistika.
 - **Fyzika** – 9 okruhů: pohyb a síla, tlak a vztlak, práce a energie, elektřina,
   elektrické obvody, magnetismus, vlnění a zvuk, světlo a optika, astronomie.
+- **Dějepis** – 9 okruhů: pravěk, starověk, středověk, novověk, 1. světová válka,
+  2. světová válka, studená válka, Česko 1918–1993, kultura a vynálezy.
+- **Zeměpis** – 9 okruhů: planeta Země, mapy a měřítko, atmosféra, hydrosféra, litosféra,
+  biosféra, světadíly, Česko, hospodářství.
 
 Každý okruh má **stejnou učební stránku a stejný test**, takže se všechny předměty ovládají
 stejně a vypadají stejně.
 
-Dohromady je v aplikaci **592 otázek** (167 čeština, 137 chemie, 145 matematika, 143 fyzika)
+Dohromady je v aplikaci **839 otázek** (167 čeština, 137 chemie, 145 matematika, 143 fyzika,
+  117 dějepis, 130 zeměpis)
 a u těžších okruhů jsou i náročnější příklady – rovnice se zlomky a závorkami, procenta
 s promilemi, oxidační čísla, vyjmenovaná slova v širších souvislostech nebo fyzikální
 výpočty s jednotkami.
